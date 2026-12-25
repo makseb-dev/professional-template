@@ -1,204 +1,139 @@
-import { useState, useEffect } from 'react';
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, BadgePercent, FileText, HelpCircle, Home, Image, Info,
-  LayoutDashboard, LayoutPanelTop, Mail, MapPin, Package, PanelLeftClose, PanelLeftOpen,
-  Plane, Star, Wrench,
+  BadgePercent, BarChart3, ExternalLink, FileText, Handshake, HelpCircle, Home, Image, Inbox, Info,
+  LayoutDashboard, LayoutPanelTop, LogOut, Mail, MapPin, Menu, Package, PanelBottom, Star, Users,
+  Wrench, X,
 } from 'lucide-react';
-import { fetchMe, fetchSections } from '../api/agency';
-import type { AdminSection } from '../types';
-
-// PROFESSIONAL-tier section keys (7 STARTER + hero + packages/offers/testimonials/faq/blog).
-// team / statistics / partners are ENTERPRISE and excluded from this build.
-export const EDITABLE_KEYS = [
-  'hero',
-  'about',
-  'services',
-  'destinations',
-  'packages',
-  'offers',
-  'gallery',
-  'testimonials',
-  'faq',
-  'blog',
-  'contact',
-];
+import { fetchBookings, fetchMe, fetchSections, signout } from '../api/agency';
+import type { AdminSection, Booking, Me } from '../types';
+import { SiteContext } from '../site';
+import type { AdminContext } from './context';
 
 const SECTION_ICONS: Record<string, typeof Home> = {
-  hero: Home,
-  about: Info,
-  services: Wrench,
-  destinations: MapPin,
-  packages: Package,
-  offers: BadgePercent,
-  gallery: Image,
-  testimonials: Star,
-  faq: HelpCircle,
-  blog: FileText,
-  contact: Mail,
+  hero: Home, about: Info, services: Wrench, destinations: MapPin, packages: Package,
+  offers: BadgePercent, gallery: Image, testimonials: Star, team: Users, statistics: BarChart3,
+  partners: Handshake, faq: HelpCircle, blog: FileText, contact: Mail, footer: PanelBottom,
 };
 
-export function filterEditable(sections: AdminSection[]): AdminSection[] {
-  return sections.filter((s) => EDITABLE_KEYS.includes(s.sectionKey));
-}
-
-const COLLAPSE_KEY = 'adminSidebarCollapsed';
-
 export function AdminLayout() {
-  const [sections, setSections] = useState<AdminSection[] | null>(null);
-  const [checked, setChecked] = useState(false);
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(COLLAPSE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const location = useLocation();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [me, setMe] = useState<Me | null>(null);
+  const [sections, setSections] = useState<AdminSection[]>([]);
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [bookingsError, setBookingsError] = useState('');
+  const [failure, setFailure] = useState<{ status?: number; message: string } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const me = await fetchMe();
-      if (!me) {
-        if (alive) setChecked(true);
-        return;
-      }
-      const list = await fetchSections();
-      if (alive) {
-        setSections(list);
-        setChecked(true);
-      }
-    })();
-    return () => { alive = false; };
+  const reloadBookings = useCallback(async () => {
+    try {
+      setBookings(await fetchBookings());
+      setBookingsError('');
+    } catch (e) {
+      setBookingsError((e as Error).message);
+    }
   }, []);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
+    setFailure(null);
     try {
-      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
-    } catch {
-      /* ignore */
+      const [profile, list] = await Promise.all([fetchMe(), fetchSections()]);
+      setSections(list);
+      setMe(profile);
+      void reloadBookings();
+    } catch (e) {
+      setFailure(e as Error & { status?: number });
     }
-  }, [collapsed]);
+  }, [reloadBookings]);
 
-  const toggleCollapsed = () => setCollapsed((c) => !c);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => setMenuOpen(false), [pathname]);
 
-  const closeSidebar = () => setCollapsed(true);
+  // What previews inside the admin render with. No agency id, so forms cannot send.
+  const site = useMemo(() => me && {
+    agency: { ...me, id: undefined },
+    template: me.template,
+    sections: sections.map((s) => ({ ...s, content: s.content ?? {} })),
+  }, [me, sections]);
 
-  const editable = filterEditable(sections ?? []);
-
-  const isActive = (to: string) =>
-    to === '/admin'
-      ? location.pathname === '/admin' || location.pathname === '/admin/'
-      : location.pathname.startsWith(to);
-
-  const navClass = (to: string) =>
-    `admin-nav-link${isActive(to) ? ' is-active' : ''}`;
-
-  if (!checked) {
+  if (failure?.status === 401) return <Navigate to="/admin/login" replace />;
+  if (failure) {
     return (
-      <div className="admin-splash" aria-busy="true">
-        <div className="admin-splash-inner">
-          <div className="skeleton" style={{ height: '2rem', width: '60%', marginBottom: '2rem' }} />
-          <div className="skeleton" style={{ height: '1rem', width: '40%', marginBottom: '1rem' }} />
-          <div className="skeleton" style={{ height: '1rem', width: '35%', marginBottom: '1rem' }} />
-          <div className="skeleton" style={{ height: '1rem', width: '45%', marginBottom: '3rem' }} />
-          <div className="skeleton" style={{ height: '12rem' }} />
+      <div className="admin-splash">
+        <div className="admin-card" role="alert">
+          <h2>{failure.status === 403 ? 'Your account is not active' : 'The dashboard could not load'}</h2>
+          <p>{failure.message}</p>
+          <button type="button" className="btn btn-primary" onClick={load}>Try again</button>
         </div>
       </div>
     );
   }
-
-  if (!sections) {
-    return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  if (!me || !site) {
+    return <div className="admin-splash" aria-busy="true"><div className="skeleton" style={{ height: '12rem', width: 'min(520px, 90vw)' }} /></div>;
   }
 
-  const shellClass = `admin-shell${collapsed ? ' collapsed' : ''}`;
+  const pending = bookings?.filter((b) => b.status === 'PENDING').length ?? 0;
+  const link = (to: string, Icon: typeof Home, text: string, count = 0) => (
+    <NavLink
+      key={to} to={to} end={to === '/admin'}
+      className={({ isActive }) => `admin-nav-link${isActive ? ' is-active' : ''}`}
+    >
+      <Icon size={16} /> {text}
+      {count > 0 && <span className="nav-count" aria-label={`${count} waiting`}>{count}</span>}
+    </NavLink>
+  );
+
+  const logout = async () => {
+    try {
+      await signout();
+    } catch (e) {
+      // An expired session is already signed out.
+      if ((e as { status?: number }).status !== 401) {
+        setFailure({ message: 'You are still signed in: the server did not answer. Try again.' });
+        return;
+      }
+    }
+    navigate('/admin/login');
+  };
+
+  const context: AdminContext = {
+    me, sections, setSections, bookings, bookingsError, setBookings, reloadBookings,
+    updateContent: (id, content) =>
+      setSections((prev) => prev.map((s) => (s.templateSectionId === id ? { ...s, content } : s))),
+  };
 
   return (
-    <div className={shellClass}>
-      <aside className={`admin-sidebar${collapsed ? ' is-collapsed' : ''}`}>
-        <div className="brand">
-          <button
-            type="button"
-            className="brand-collapse-btn"
-            onClick={toggleCollapsed}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-          </button>
-          <span className="brand-tile"><Plane size={18} style={{ transform: 'rotate(45deg)' }} /></span>
-          <span className="brand-text">
-            <span className="brand-name">Admin</span>
-            <span className="brand-tag">Sections editor</span>
-          </span>
-        </div>
-        <nav className="admin-nav" aria-label="Admin sections">
-          <Link
-            to="/admin"
-            className={navClass('/admin')}
-            title={collapsed ? 'Overview' : undefined}
-            aria-current={isActive('/admin') ? 'page' : undefined}
-            onClick={closeSidebar}
-          >
-            <LayoutDashboard size={16} />
-            <span className="nav-link-text">Overview</span>
-          </Link>
-          <Link
-            to="/admin/offers"
-            className={navClass('/admin/offers')}
-            title={collapsed ? 'Offers quick edit' : undefined}
-            aria-current={isActive('/admin/offers') ? 'page' : undefined}
-            onClick={closeSidebar}
-          >
-            <BadgePercent size={16} />
-            <span className="nav-link-text">Offers quick edit</span>
-          </Link>
-          <Link
-            to="/admin/website-sections"
-            className={navClass('/admin/website-sections')}
-            title={collapsed ? 'Website sections' : undefined}
-            aria-current={isActive('/admin/website-sections') ? 'page' : undefined}
-            onClick={closeSidebar}
-          >
-            <LayoutPanelTop size={16} />
-            <span className="nav-link-text">Website sections</span>
-          </Link>
-          <span className="admin-nav-group">
-            <span className="nav-link-text">Sections</span>
-          </span>
-          {editable.map((s) => {
-            const Icon = SECTION_ICONS[s.sectionKey] ?? FileText;
-            return (
-              <Link
-                key={s.templateSectionId}
-                to={`/admin/sections/${s.templateSectionId}`}
-                className={navClass(`/admin/sections/${s.templateSectionId}`)}
-                title={collapsed ? (s.displayName || s.sectionKey) : undefined}
-                aria-current={isActive(`/admin/sections/${s.templateSectionId}`) ? 'page' : undefined}
-                onClick={closeSidebar}
-              >
-                <Icon size={16} />
-                <span className="nav-link-text">{s.displayName || s.sectionKey}</span>
-              </Link>
-            );
-          })}
-        </nav>
-        <Link
-          to="/"
-          className="admin-nav-link"
-          style={{ marginTop: 'auto' }}
-          title={collapsed ? 'Back to site' : undefined}
-        >
-          <ArrowLeft size={16} />
-          <span className="nav-link-text">Back to site</span>
-        </Link>
-      </aside>
-
-      <div className="admin-body">
-        <Outlet context={{ sections: editable }} />
+    <SiteContext.Provider value={site}>
+      <div className="admin-shell">
+        <aside className="admin-sidebar">
+          <div className="admin-brand">
+            <strong>{me.name}</strong>
+            <button
+              type="button" className="admin-menu-btn" aria-label="Open or close the menu"
+              aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}
+            >
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+          <nav className={`admin-nav${menuOpen ? ' is-open' : ''}`} aria-label="Dashboard">
+            {link('/admin', LayoutDashboard, 'Overview')}
+            {link('/admin/bookings', Inbox, 'Requests', pending)}
+            {link('/admin/offers', BadgePercent, 'Offers')}
+            {link('/admin/website-sections', LayoutPanelTop, 'Page order')}
+            <span className="admin-nav-group">Website content</span>
+            {sections.map((s) => link(
+              `/admin/sections/${s.templateSectionId}`,
+              SECTION_ICONS[s.sectionKey] ?? FileText,
+              s.sectionKey === 'offers' ? 'Offers heading' : s.displayName || s.sectionKey,
+            ))}
+            <span className="admin-nav-group">Account</span>
+            <a className="admin-nav-link" href="/" target="_blank" rel="noreferrer"><ExternalLink size={16} /> View website</a>
+            <button type="button" className="admin-nav-link" onClick={logout}><LogOut size={16} /> Sign out</button>
+          </nav>
+        </aside>
+        <main className="admin-body"><Outlet context={context} /></main>
       </div>
-    </div>
+    </SiteContext.Provider>
   );
 }

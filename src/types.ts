@@ -10,6 +10,7 @@ export interface SectionEntry {
 }
 
 export interface AgencyInfo {
+  id?: string;
   name: string;
   email: string;
   phoneNumber?: string | null;
@@ -22,6 +23,32 @@ export interface WebsiteData {
   agency: AgencyInfo;
   template: { templateId: string; name: string; globalSettings?: Record<string, unknown> } | null;
   sections: SectionEntry[];
+}
+
+export interface Me extends AgencyInfo {
+  subscriptionEndDate: string | null;
+  plan: { name: string; maxOffers: number | null } | null;
+  template: WebsiteData['template'];
+}
+
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+
+export interface Booking {
+  id: string;
+  offerTitle: string;
+  offerSlug: string | null;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  departureDate: string | null;
+  adults: number;
+  children: number;
+  totalAmount: number;
+  currency: string;
+  status: BookingStatus;
+  message: string | null;
+  notes: string | null;
+  createdAt: string;
 }
 
 export interface AdminSection {
@@ -82,6 +109,15 @@ export function num<T extends object>(content: T, key: string, fb = 0): number {
 export function arr<T>(content: SectionContent, key: string): T[] {
   const v = content[key];
   return Array.isArray(v) ? (v as T[]) : [];
+}
+
+/** List items for the public site. Items added in the dashboard but left without a name are skipped. */
+export function shownItems<T>(content: SectionContent, key: string): T[] {
+  return arr<T>(content, key).filter((item) => {
+    if (!item || typeof item !== 'object') return Boolean(item);
+    const it = item as Record<string, unknown>;
+    return !['title', 'name', 'question', 'authorName'].some((k) => k in it && !String(it[k] ?? '').trim());
+  });
 }
 
 export function obj<T extends object>(content: T, key: string): SectionContent {

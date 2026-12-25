@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { ExternalLink, Monitor, RefreshCw } from 'lucide-react';
 import { SECTION_RENDERERS } from '../components/SectionRenderers';
+import { useSite } from '../site';
 
 const DESIGN_WIDTH = 1180;
 
@@ -33,6 +34,7 @@ export function PreviewPane({
   select?: ReactNode;
   children?: ReactNode;
 }) {
+  const site = useSite();
   const frameRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -101,14 +103,16 @@ export function PreviewPane({
           >
             <div
               ref={innerRef}
-              className="preview-canvas-inner"
+              className="preview-canvas-inner site"
+              data-template={site?.template?.templateId}
+              inert
               style={{ width: DESIGN_WIDTH }}
             >
               {children ?? (Renderer ? (
-                <Renderer content={content ?? {}} />
+                <Renderer content={content ?? {}} featured />
               ) : (
                 <div className="preview-empty">
-                  No live preview available for “{sectionKey}”.
+                  Open the website to see this part.
                 </div>
               ))}
             </div>

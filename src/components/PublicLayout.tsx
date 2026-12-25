@@ -1,5 +1,6 @@
 import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
+import { SiteContext } from '../site';
 import type { WebsiteData } from '../types';
 
 export function PublicLayout({
@@ -10,10 +11,12 @@ export function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="app">
-      <SiteHeader data={data} />
-      <main>{children}</main>
-      <SiteFooter data={data} />
-    </div>
+    <SiteContext.Provider value={data}>
+      <div className="app site" data-template={data?.template?.templateId}>
+        <SiteHeader data={data} />
+        <main>{children}</main>
+        <SiteFooter data={data} />
+      </div>
+    </SiteContext.Provider>
   );
 }

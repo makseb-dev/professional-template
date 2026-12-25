@@ -1,7 +1,11 @@
-# professional traveling — Professional travel agency website
+# Makseb Travel website and dashboard
 
-Vite + React + TypeScript single-page app, wired to the Makseb Travel backend API
-(template_02 / Makseb Modern, PROFESSIONAL tier).
+One Vite + React + TypeScript app for every agency. It renders two designs, chosen by the agency's template:
+
+- `template_02` Flagship: departures board, navy and yellow.
+- `template_03` Premium: horseshoe arch photos, deep green and brass.
+
+Shared markup is in `src/components`. Both designs are in `src/site.css`, under `[data-template]`. `src/styles.css` holds the base and the dashboard.
 
 ## Run
 
@@ -19,19 +23,16 @@ Copy `.env.example` to `.env.local` and set:
 | Variable          | Value                                                        |
 | ----------------- | ------------------------------------------------------------ |
 | `VITE_API_URL`    | Backend base URL (e.g. `http://localhost:3000`)              |
-| `VITE_AGENCY_ID`  | Agency id whose website content this app renders             |
+| `VITE_AGENCY_ID`  | Agency to show. Blank: the agency is found by hostname       |
 
 The app reads `frontend/.env.global` for defaults; a non-blank value in this
 app's `.env.local` overrides it.
 
 ## Endpoints consumed
 
-- Public: `GET /agency/website-content/:agencyId` (ETag-cached)
-- Admin (`/admin`): `POST /auth/signin`, `GET /auth/me`,
-  `GET /agency/sections`, `GET /agency/section-details/:templateSectionId`,
-  `PATCH /agency/sections/:templateSectionId`
-
-Admin demo: `hello@professionaltraveling.com` / `StrongPass123`.
+- Public: `GET /agency/website-content/:agencyId` or `?domain=`, `POST /public/bookings/:agencyId`
+- Dashboard: `/auth/signin`, `/auth/logout`, `/auth/me`, `/agency/sections`,
+  `/agency/section-details/:id`, `/bookings`, `/uploads`
 
 ## Hosted admin
 
@@ -41,7 +42,8 @@ Admin paths (client-side routes, SPA fallback via `vercel.json`):
 
 - `/admin/login` — sign in
 - `/admin` — overview
+- `/admin/bookings` — booking requests
 - `/admin/website-sections` — sections manager (reorder, toggle, live preview)
-- `/admin/offers` — offers quick edit
+- `/admin/offers` — offers add, edit, publish
 - `/admin/sections/:templateSectionId` — section editor
 - `/preview` — live preview window (updates while editing)

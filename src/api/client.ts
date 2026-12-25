@@ -31,6 +31,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       status?: number;
       fieldErrors?: { field: string; message: string }[];
     };
+    if (res.status === 401 && path !== '/auth/signin') {
+      err.message =
+        'Your session has ended. Sign in again in another tab, then retry here to keep your changes.';
+    }
     err.status = res.status;
     err.fieldErrors = fieldErrors;
     throw err;
@@ -46,4 +50,5 @@ export const api = {
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
   post: <T>(path: string, body: unknown) =>
     request<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };

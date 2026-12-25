@@ -1,23 +1,12 @@
-export const BRAND = {
-  name: 'professional traveling',
-  tagline: 'Curated journeys. Elevated service.',
-  siteTitle: 'professional traveling',
-  email: 'hello@professionaltraveling.com',
-  phoneDisplay: '+212 555 123 456',
-  whatsapp: '212555123456',
-  address: '12 Boulevard Mohammed V, Casablanca',
-  country: 'Morocco',
-  currency: 'MAD',
-  currencyLocale: 'fr-FR',
-} as const;
-
-export const NAV_LINKS: { to: string; label: string; end?: boolean }[] = [
-  { to: '/', label: 'Home', end: true },
-  { to: '/destinations', label: 'Destinations' },
-  { to: '/packages', label: 'Packages' },
-  { to: '/offers', label: 'Offers' },
-  { to: '/gallery', label: 'Gallery' },
-  { to: '/blog', label: 'Insights' },
-  { to: '/about', label: 'About' },
-  { to: '/support', label: 'Support' },
+/** Public pages. A page backed by a section is hidden when that section is off or empty. */
+export const NAV_LINKS: { to: string; key: string; section?: string; list?: string }[] = [
+  { to: '/offers', key: 'nav.offers' },
+  { to: '/destinations', key: 'nav.destinations', section: 'destinations', list: 'cards' },
+  { to: '/packages', key: 'nav.packages', section: 'packages', list: 'items' },
+  { to: '/gallery', key: 'nav.gallery', section: 'gallery', list: 'images' },
+  { to: '/blog', key: 'nav.blog', section: 'blog', list: 'items' },
+  { to: '/about', key: 'nav.about', section: 'about' },
+  { to: '/support', key: 'nav.support', section: 'contact' },
 ];
+
+export const PREMIUM_TEMPLATE = 'template_03';
