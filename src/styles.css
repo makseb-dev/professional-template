@@ -851,6 +851,7 @@ dl, dd, figure, blockquote { margin: 0; }
 /* ---------- Live preview pane ---------- */
 
 .preview-pane {
+  width: 100%;
   border: 1px solid var(--border);
   border-radius: 14px;
   overflow: hidden;

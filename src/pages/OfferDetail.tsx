@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import type { WebsiteData } from '../types';
 import { shownItems, num, obj, str } from '../types';
 import { useI18n } from '../i18n';
+import { duration } from '../translations';
 import {
   formatDate, formatPrice, getCoordinates, getOfferGallery, isOfferActive, localizeOffer,
   offerUrlId, osmEmbedUrl, slugify, textOf, type RichOffer,
@@ -46,7 +47,10 @@ export function OfferDetail({ data, slug }: { data: WebsiteData | null; slug: st
     [t('detail.departureDate'), formatDate(offer.departureDate, locale) || t('board.flexible')],
     [t('detail.returnDate'), formatDate(offer.returnDate, locale)],
     [t('detail.duration'), offer.durationDays
-      ? `${offer.durationDays} ${t('detail.days')}${offer.durationNights ? `, ${offer.durationNights} ${t('detail.nights')}` : ''}`
+      ? [
+        duration(offer.durationDays, 'days', locale),
+        offer.durationNights && duration(offer.durationNights, 'nights', locale),
+      ].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')
       : ''],
     [t('detail.flight'), [place('departure'), place('arrival')].filter(Boolean).join(' – ')],
     [t('detail.airline'), str(flight, 'airline')],

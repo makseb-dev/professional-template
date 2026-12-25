@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { PublicLayout } from './components/PublicLayout';
 import { ScrollToTop } from './components/ScrollToTop';
 import { useWebsite } from './hooks/useWebsite';
+import { localizeSite } from './arabic';
 import { useI18n } from './i18n';
 import { Home, OffersPage, SectionPage } from './pages/Pages';
 import { OfferDetail } from './pages/OfferDetail';
@@ -22,20 +24,21 @@ type Page = (props: { data: WebsiteData; slug: string }) => React.ReactNode;
 function Public({ page }: { page: Page }) {
   const { data, loading, error, reload } = useWebsite();
   const { slug = '' } = useParams();
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
+  const site = useMemo(() => data && localizeSite(data, locale), [data, locale]);
 
   if (error) {
     const missing = (error as Error & { status?: number }).status === 404;
     return (
-      <main className="site site-message" role="alert">
+      <main className="site site-message" lang={locale} dir={dir} role="alert">
         <h1>{t(missing ? 'site.unavailable' : 'site.error')}</h1>
         <p>{t(missing ? 'site.unavailableText' : 'site.errorText')}</p>
         {!missing && <button type="button" className="btn btn-primary" onClick={reload}>{t('site.retry')}</button>}
       </main>
     );
   }
-  if (loading || !data) return <div className="site-loading" aria-busy="true"><div className="skeleton" /></div>;
-  return <PublicLayout data={data}>{page({ data, slug })}</PublicLayout>;
+  if (loading || !site) return <div className="site-loading" aria-busy="true"><div className="skeleton" /></div>;
+  return <PublicLayout data={site}>{page({ data: site, slug })}</PublicLayout>;
 }
 
 const PAGES: Record<string, Page> = {

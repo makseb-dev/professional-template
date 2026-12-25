@@ -6,6 +6,7 @@ import {
 import type { SectionContent } from '../types';
 import { shownItems, num, obj, str } from '../types';
 import { useI18n } from '../i18n';
+import { duration } from '../translations';
 import {
   byDeparture, formatDate, formatPrice, getOfferImage, isOfferActive, itemSlug, localizeOffer,
   offerUrlId, type RichOffer,
@@ -69,7 +70,7 @@ function DeparturesBoard() {
               <Link to={`/offers/${offerUrlId(o)}`}>
                 <strong>{str(o, 'destination', str(o, 'title'))}</strong>
                 <span>{formatDate(o.departureDate, locale) || t('board.flexible')}</span>
-                <span>{o.durationDays ? `${o.durationDays} ${t('detail.days')}` : ''}</span>
+                <span>{o.durationDays ? duration(o.durationDays, 'days', locale) : ''}</span>
                 <span className="board-price">
                   {o.priceFrom ? formatPrice(o.priceFrom, o.currency, locale) : t('board.ask')}
                 </span>
@@ -242,8 +243,8 @@ export function OfferCard({ offer }: { offer: RichOffer }) {
   const rating = num(o, 'rating');
   const facts = [
     formatDate(o.departureDate, locale) || t('board.flexible'),
-    o.durationDays ? `${o.durationDays} ${t('detail.days')}` : '',
-  ].filter(Boolean).join(', ');
+    o.durationDays ? duration(o.durationDays, 'days', locale) : '',
+  ].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
   return (
     <Link className="offer-card" to={`/offers/${offerUrlId(o)}`}>
       <div className="media">

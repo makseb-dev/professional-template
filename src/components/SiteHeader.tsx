@@ -6,6 +6,7 @@ import { shownItems, isEnabled } from '../types';
 import { NAV_LINKS } from '../config';
 import { useTheme } from '../hooks/useTheme';
 import { useI18n } from '../i18n';
+import type { Locale } from '../translations';
 
 export function SiteHeader({ data }: { data: WebsiteData | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -43,14 +44,16 @@ export function SiteHeader({ data }: { data: WebsiteData | null }) {
         </Link>
         <nav className="nav-desktop" aria-label={t('nav.main')}>{links}</nav>
         <div className="header-actions">
-          <button
-            type="button"
-            className="header-btn"
-            aria-label={locale === 'fr' ? 'Switch to English' : 'Passer en français'}
-            onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
+          <select
+            className="header-btn lang-select"
+            aria-label="Langue / اللغة"
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as Locale)}
           >
-            {locale === 'fr' ? 'EN' : 'FR'}
-          </button>
+            <option value="fr">Français</option>
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+          </select>
           <button type="button" className="header-btn" aria-label={t('nav.theme')} onClick={toggle}>
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
