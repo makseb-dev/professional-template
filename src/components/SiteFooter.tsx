@@ -54,7 +54,7 @@ export function SiteFooter({ data }: { data: WebsiteData | null }) {
         )}
       </div>
       <p className="container footer-bottom">
-        © {new Date().getFullYear()} {data.agency.name}. {t('footer.rights')}
+        © {new Date().getFullYear()} <bdi>{data.agency.name}</bdi>. {t('footer.rights')}
       </p>
     </footer>
   );

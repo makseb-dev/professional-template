@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye } from 'lucide-react';
+import { localizeSite } from '../arabic';
+import { useI18n } from '../i18n';
 import { useWebsite } from '../hooks/useWebsite';
 import { PublicLayout } from '../components/PublicLayout';
 import { Home } from './Pages';
@@ -23,6 +25,7 @@ function readDraft(): PreviewDraft | null {
 
 export function PreviewWindow() {
   const { data, error } = useWebsite();
+  const { locale } = useI18n();
   const [draft, setDraft] = useState<PreviewDraft | null>(readDraft);
 
   useEffect(() => {
@@ -37,11 +40,11 @@ export function PreviewWindow() {
   if (!data) return <div className="site-loading" aria-busy="true"><div className="skeleton" /></div>;
 
   // Without the agency id, forms in the preview cannot send real requests.
-  const preview: WebsiteData = {
+  const preview: WebsiteData = localizeSite({
     ...data,
     agency: { ...data.agency, id: undefined },
     sections: draft?.sections.length ? draft.sections : data.sections,
-  };
+  }, locale);
   return (
     <>
       <div className="preview-banner">

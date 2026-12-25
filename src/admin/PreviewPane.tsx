@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { ExternalLink, Monitor, RefreshCw } from 'lucide-react';
 import { SECTION_RENDERERS } from '../components/SectionRenderers';
+import { dictionaryOf, translate } from '../arabic';
+import { useI18n } from '../i18n';
 import { useSite } from '../site';
 
 const DESIGN_WIDTH = 1180;
@@ -35,6 +37,8 @@ export function PreviewPane({
   children?: ReactNode;
 }) {
   const site = useSite();
+  const { locale, dir } = useI18n();
+  const shown = content && locale === 'ar' ? translate(content, dictionaryOf(content)) : content;
   const frameRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -48,7 +52,7 @@ export function PreviewPane({
 
     const update = () => {
       const width = frame.clientWidth;
-      const s = Math.max(0.2, Math.min(1, width / DESIGN_WIDTH));
+      const s = Math.max(0.1, Math.min(1, width / DESIGN_WIDTH));
       setScale(s);
       setFrameH(Math.max(160, Math.ceil(inner.scrollHeight * s)));
     };
@@ -105,11 +109,13 @@ export function PreviewPane({
               ref={innerRef}
               className="preview-canvas-inner site"
               data-template={site?.template?.templateId}
+              lang={locale}
+              dir={dir}
               inert
               style={{ width: DESIGN_WIDTH }}
             >
               {children ?? (Renderer ? (
-                <Renderer content={content ?? {}} featured />
+                <Renderer content={shown ?? {}} featured />
               ) : (
                 <div className="preview-empty">
                   Open the website to see this part.

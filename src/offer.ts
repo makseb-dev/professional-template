@@ -101,13 +101,16 @@ export function formatDate(value: string | null | undefined, locale: string): st
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(locale, {
+  return date.toLocaleDateString(locale === 'ar' ? 'ar-DZ' : locale, {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
 }
 
 export function formatPrice(amount: number, currency: string | undefined, locale: string): string {
-  return `${amount.toLocaleString(locale)} ${currency || 'DZD'}`;
+  const code = currency || 'DZD';
+  // Algerian Arabic writes figures the same way as French.
+  if (locale === 'ar') return `${amount.toLocaleString('fr')} ${code === 'DZD' ? 'دج' : code}`;
+  return `${amount.toLocaleString(locale)} ${code}`;
 }
 
 /** Free text, or the older object form flattened to one line per entry. */

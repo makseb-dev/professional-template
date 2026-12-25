@@ -10,11 +10,14 @@ import { translations, type Locale } from './translations';
 interface I18n {
   locale: Locale;
   setLocale: (l: Locale) => void;
+  /** Text direction for the website. The dashboard is always left to right. */
+  dir: 'ltr' | 'rtl';
   t: (key: string) => string;
 }
 
 const Ctx = createContext<I18n>({
   locale: 'fr',
+  dir: 'ltr',
   setLocale: () => {},
   t: (k) => k,
 });
@@ -22,7 +25,8 @@ const Ctx = createContext<I18n>({
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
     const saved = localStorage?.getItem('locale');
-    return saved === 'en' ? 'en' : 'fr';
+    if (saved && saved in translations) return saved as Locale;
+    return navigator.language?.startsWith('ar') ? 'ar' : 'fr';
   });
 
   const setLocale = (l: Locale) => {
@@ -39,7 +43,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     translations[locale][key] ?? translations.en[key] ?? key;
 
   return (
-    <Ctx.Provider value={{ locale, setLocale, t }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ locale, dir: locale === 'ar' ? 'rtl' : 'ltr', setLocale, t }}>{children}</Ctx.Provider>
   );
 }
 

@@ -12,6 +12,8 @@ import {
 import { fetchSectionDetails, saveSectionContent } from '../api/agency';
 import type { FieldSchema, SectionContent, SectionDetails } from '../types';
 import { buildGroups, type FieldGroup } from './sectionGroups';
+import { dictionaryOf, textsIn, withArabic } from '../arabic';
+import { ArabicFields } from './ArabicFields';
 import { PreviewPane } from './PreviewPane';
 import { isImageFieldKey } from './imageField';
 import { ImageUploader } from './fields';
@@ -197,13 +199,23 @@ export function SectionEditor() {
     Object.keys(details?.schema.fields ?? {}).filter((k) => !hidden.includes(k)),
   );
 
+  // Offers are translated on their own page.
+  const texts = textsIn(Object.fromEntries(Object.entries(draft).filter(([k]) => !hidden.includes(k))));
+  const arabicGroup: FieldGroup = {
+    id: 'arabic',
+    label: 'Arabic',
+    description: 'Shown to visitors who read the website in Arabic.',
+    fields: texts,
+  };
+
   const save = async () => {
     setSaving(true);
     setErrors([]);
     setSaved(false);
     try {
-      await saveSectionContent(templateSectionId, draft);
-      updateContent(templateSectionId, draft);
+      const content = withArabic(draft, dictionaryOf(draft));
+      await saveSectionContent(templateSectionId, content);
+      updateContent(templateSectionId, content);
       setSaved(true);
       setDirty(false);
     } catch (e) {
@@ -239,7 +251,7 @@ export function SectionEditor() {
     });
   };
 
-  const expandAll = () => setOpenGroups(new Set(groups.map((g) => g.id)));
+  const expandAll = () => setOpenGroups(new Set([...groups, arabicGroup].map((g) => g.id)));
   const collapseAll = () => setOpenGroups(new Set());
 
   return (
@@ -302,6 +314,11 @@ export function SectionEditor() {
                 })}
               </FieldAccordion>
             ))}
+            {texts.length > 0 && (
+              <FieldAccordion group={arabicGroup} open={openGroups.has('arabic')} onToggle={() => toggleGroup('arabic')}>
+                <ArabicFields texts={texts} value={dictionaryOf(draft)} onChange={(v) => setValue(['ar'], v)} />
+              </FieldAccordion>
+            )}
           </div>
         </div>
 

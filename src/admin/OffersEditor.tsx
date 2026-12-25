@@ -7,7 +7,10 @@ import { OfferCard } from '../components/SectionRenderers';
 import {
   formatDate, formatPrice, isOfferActive, offerUrlId, slugify, textOf, type RichOffer,
 } from '../offer';
+import { dictionaryOf, pairs, textsIn, translate, withArabic, type Dictionary } from '../arabic';
+import { useI18n } from '../i18n';
 import { useSite } from '../site';
+import { ArabicFields } from './ArabicFields';
 import { useAdmin } from './context';
 import {
   ConfirmDialog, DateInput, ImageUploader, ListEditor, NumberInput,
@@ -85,6 +88,7 @@ export function OffersEditor() {
   const [editing, setEditing] = useState<number | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<number | null>(null);
   const [draft, setDraft] = useState<OfferRow>(blankOffer());
+  const [arabic, setArabic] = useState<Dictionary>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -99,15 +103,17 @@ export function OffersEditor() {
   const open = (index: number, row: OfferRow) => {
     setEditing(index);
     setDraft(row);
+    // The website shows the older per-offer Arabic first, so the form does too.
+    setArabic({ ...dictionaryOf(section.content), ...pairs(row, sub(row.translations).ar) });
     setError('');
     setNotice('');
   };
 
-  const persist = async (next: OfferRow[], done: string) => {
+  const persist = async (next: OfferRow[], done: string, ar = dictionaryOf(section.content)) => {
     setSaving(true);
     setError('');
     setNotice('');
-    const content = { ...(section.content ?? {}), items: next } as SectionContent;
+    const content = withArabic({ ...(section.content ?? {}), items: next } as SectionContent, ar);
     try {
       await saveSectionContent(section.templateSectionId, content);
       updateContent(section.templateSectionId, content);
@@ -143,10 +149,12 @@ export function OffersEditor() {
       return;
     }
     const slug = slugify(str(draft, 'slug')) || uniqueSlug(title);
-    const ready = { ...draft, title, slug };
+    // Its Arabic moves to the section's list, which is what the form edits.
+    const { ar: _moved, ...translations } = sub(draft.translations);
+    const ready = { ...draft, title, slug, translations };
     const next = [...items];
     next[editing ?? items.length] = ready;
-    void persist(next, 'Offer published.');
+    void persist(next, 'Offer published.', arabic);
   };
 
   const share = (it: OfferRow) => {
@@ -209,6 +217,8 @@ export function OffersEditor() {
           draft={draft}
           isNew={editing >= items.length}
           setField={setField}
+          arabic={arabic}
+          setArabic={setArabic}
           onClose={() => setEditing(null)}
           onSave={saveDraft}
           saving={saving}
@@ -239,6 +249,8 @@ function OfferModal({
   draft,
   isNew,
   setField,
+  arabic,
+  setArabic,
   onClose,
   onSave,
   saving,
@@ -247,6 +259,8 @@ function OfferModal({
   draft: OfferRow;
   isNew: boolean;
   setField: (key: string, value: unknown) => void;
+  arabic: Dictionary;
+  setArabic: (next: Dictionary) => void;
   onClose: () => void;
   onSave: () => void;
   saving: boolean;
@@ -255,6 +269,8 @@ function OfferModal({
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(['basics', 'media', 'dates', 'pricing']));
 
   const site = useSite();
+  const { locale, dir } = useI18n();
+  const card = locale === 'ar' ? translate({ ...draft, translations: {} }, arabic) : draft;
   const toggleGroup = (id: string) => {
     setOpenGroups((prev) => {
       const next = new Set(prev);
@@ -282,8 +298,8 @@ function OfferModal({
         {error && <div className="error-banner" role="alert">{error}</div>}
         <div className="modal-body">
           <div className="modal-offer-preview">
-            <div className="site" data-template={site?.template?.templateId} inert>
-              <OfferCard offer={draft as unknown as RichOffer} />
+            <div className="site" data-template={site?.template?.templateId} lang={locale} dir={dir} inert>
+              <OfferCard offer={card as unknown as RichOffer} />
             </div>
           </div>
 
@@ -348,6 +364,10 @@ function OfferModal({
           <ModalAccordion id="terms" label="Requirements & conditions" description="Documents travellers need and cancellation rules." openGroups={openGroups} onToggle={(id) => toggleGroup(id)}>
             <TextArea label="Documents & requirements" value={textOf(draft.requirements)} onChange={(v) => setField('requirements', v)} placeholder="e.g. Valid passport with 6+ months, visa required…" rows={3} />
             <TextArea label="Cancellation & conditions" value={textOf(draft.conditions)} onChange={(v) => setField('conditions', v)} placeholder="e.g. Free cancellation 14 days before departure…" rows={3} />
+          </ModalAccordion>
+
+          <ModalAccordion id="arabic" label="Arabic" description="Shown to visitors who read the website in Arabic." openGroups={openGroups} onToggle={(id) => toggleGroup(id)}>
+            <ArabicFields texts={textsIn(draft)} value={arabic} onChange={setArabic} />
           </ModalAccordion>
 
           <ModalAccordion id="advanced" label="Web address" description="Optional. Changing it breaks links you already shared." openGroups={openGroups} onToggle={(id) => toggleGroup(id)}>

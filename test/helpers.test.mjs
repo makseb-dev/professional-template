@@ -7,6 +7,8 @@ after(() => vite.close());
 const { whatsappNumber, whatsappUrl } = await vite.ssrLoadModule('/src/site.ts');
 const { arr, shownItems } = await vite.ssrLoadModule('/src/types.ts');
 const { isOfferActive } = await vite.ssrLoadModule('/src/offer.ts');
+const { localizeSite, pairs, textsIn, withArabic } = await vite.ssrLoadModule('/src/arabic.ts');
+const { duration, translations } = await vite.ssrLoadModule('/src/translations.ts');
 
 test('WhatsApp numbers get the Algerian prefix', () => {
   assert.equal(whatsappNumber('0550 11 22 33'), '213550112233');
@@ -34,4 +36,42 @@ test('an offer stays visible through its last day', () => {
   assert.equal(isOfferActive({ validTo: day(0) }), true);
   assert.equal(isOfferActive({ validTo: day(-1) }), false);
   assert.equal(isOfferActive({}), true);
+});
+
+
+test('Arabic text replaces prose only, and links keep the original title', () => {
+  const data = {
+    agency: { name: 'A' }, template: null,
+    sections: [
+      { sectionKey: 'destinations', content: { heading: 'Où partir', cards: [{ title: 'Le Caire', image: 'https://x/a.jpg' }], ar: { 'Le Caire': 'القاهرة' } } },
+      { sectionKey: 'offers', content: { items: [{ id: 'Le Caire', slug: 'le-caire', title: 'Le Caire', currency: 'DZD' }] } },
+    ],
+  };
+  const [d, o] = localizeSite(data, 'ar').sections.map((s) => s.content);
+  assert.equal(d.heading, 'Où partir');
+  assert.deepEqual(d.cards[0], { title: 'القاهرة', image: 'https://x/a.jpg', slug: 'le-caire' });
+  assert.deepEqual(o.items[0], { id: 'Le Caire', slug: 'le-caire', title: 'القاهرة', currency: 'DZD' });
+  assert.equal(localizeSite(data, 'fr'), data);
+  data.sections[1].content.ar = { 'Le Caire': 'مصر' };
+  assert.deepEqual(localizeSite(data, 'ar').sections.map((s) => (s.content.cards ?? s.content.items)[0].title), ['القاهرة', 'مصر']);
+});
+
+test('saving keeps only translations that still match a text', () => {
+  assert.deepEqual(textsIn({ title: 'Visa', icon: 'plane', price: '1000', ar: { x: 'y' } }), ['Visa']);
+  assert.deepEqual(withArabic({ title: 'Visa', ar: { old: 'قديم' } }, { Visa: ' تأشيرة ', old: 'قديم' }), { title: 'Visa', ar: { Visa: 'تأشيرة' } });
+  assert.deepEqual(withArabic({ title: 'Visa', ar: {} }, { Visa: ' ' }), { title: 'Visa' });
+  assert.equal(localizeSite({ sections: [{ content: { title: 'constructor', ar: {} } }] }, 'ar').sections[0].content.title, 'constructor');
+});
+
+test('older offer translations are read into the list', () => {
+  assert.deepEqual(
+    pairs({ title: 'Dubai', slug: 'dubai', included: ['Hotel', 'Visa'] }, { title: 'دبي', slug: 'x', included: ['فندق'] }),
+    { Dubai: 'دبي', Hotel: 'فندق' },
+  );
+});
+
+test('every interface text exists in Arabic, with Arabic plurals', () => {
+  for (const [key, text] of Object.entries(translations.ar)) assert.match(text, /\p{Script=Arabic}/u, key);
+  assert.deepEqual([1, 2, 7, 11].map((n) => duration(n, 'days', 'ar')), ['يوم واحد', 'يومان', '7 أيام', '11 يومًا']);
+  assert.equal(duration(1, 'nights', 'fr'), '1 nuit');
 });
