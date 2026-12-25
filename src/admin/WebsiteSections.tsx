@@ -6,7 +6,6 @@ import {
   ExternalLink,
   GripVertical,
   Lock,
-  RefreshCw,
   RotateCcw,
   Save,
 } from 'lucide-react';
@@ -17,6 +16,7 @@ import {
 } from '../api/agency';
 import type { AdminSection, SectionEntry } from '../types';
 import { SitePreview } from './SitePreview';
+import { useAdmin } from './context';
 
 const PREVIEW_KEY = 'websitePreviewDraft';
 
@@ -36,6 +36,7 @@ function sameOrder(
 }
 
 export function WebsiteSections() {
+  const { setSections } = useAdmin();
   const [original, setOriginal] = useState<AdminSection[]>([]);
   const [items, setItems] = useState<AdminSection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,9 +112,10 @@ export function WebsiteSections() {
     try {
       const updated = editable.length
         ? await reorderSections(
-            editable.map((s, i) => ({
+            // Position in the whole page, so nothing ties with the fixed hero.
+            editable.map((s) => ({
               templateSectionId: s.templateSectionId,
-              sortOrder: i,
+              sortOrder: items.indexOf(s),
               isEnabled: s.isEnabled,
             })),
           )
@@ -121,6 +123,7 @@ export function WebsiteSections() {
       const sorted = [...updated].sort((a, b) => a.sortOrder - b.sortOrder);
       setOriginal(sorted);
       setItems(sorted);
+      setSections(sorted);
       setSaved(true);
     } catch (e) {
       setError((e as Error).message);
@@ -144,6 +147,7 @@ export function WebsiteSections() {
       const sorted = [...updated].sort((a, b) => a.sortOrder - b.sortOrder);
       setOriginal(sorted);
       setItems(sorted);
+      setSections(sorted);
       setSaved(true);
     } catch (e) {
       setError((e as Error).message);
@@ -171,17 +175,6 @@ export function WebsiteSections() {
         i === index ? { ...s, isEnabled: !s.isEnabled } : s,
       ),
     );
-    setSaved(false);
-  };
-
-  const setPosition = (index: number, raw: string) => {
-    const n = Number(raw);
-    if (!Number.isFinite(n) || items[index].isFixed) return;
-    setItems((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], sortOrder: n };
-      return next.sort((a, b) => a.sortOrder - b.sortOrder);
-    });
     setSaved(false);
   };
 
@@ -226,10 +219,10 @@ export function WebsiteSections() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
         <div>
           <h2 className="section-title" style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>
-            Website sections
+            Page order
           </h2>
           <p style={{ color: 'var(--muted-foreground)', margin: 0, fontSize: '0.85rem' }}>
-            Reorder sections and toggle visibility. The live site renders them in this order.
+            Choose what your home page shows, and in which order.
             {disabledCount > 0 && ` ${disabledCount} section${disabledCount > 1 ? 's are' : ' is'} hidden.`}
           </p>
         </div>
@@ -278,7 +271,6 @@ export function WebsiteSections() {
                     <Link to={`/admin/sections/${s.templateSectionId}`} className="ws-name">
                       {s.displayName || s.sectionKey}
                     </Link>
-                    <span className="ws-key">{s.sectionKey}</span>
                     {s.isFixed && <span className="ws-badge">Fixed</span>}
                     {s.isEnabled === false && <span className="ws-badge is-off">Hidden</span>}
                   </div>
@@ -294,15 +286,6 @@ export function WebsiteSections() {
                     >
                       <ArrowUp size={14} />
                     </button>
-                    <input
-                      type="number"
-                      min={0}
-                      value={s.sortOrder}
-                      disabled={s.isFixed}
-                      onChange={(e) => setPosition(i, e.target.value)}
-                      className="ws-order-input"
-                      aria-label="Position"
-                    />
                     <button
                       type="button"
                       className="icon-btn"
@@ -334,9 +317,7 @@ export function WebsiteSections() {
           )}
 
           <p style={{ color: 'var(--muted-foreground)', fontSize: '0.8rem', marginTop: '0.75rem' }}>
-            Fixed sections (hero/footer) are locked and always render at their template position. Use
-            <RefreshCw size={12} style={{ verticalAlign: '-2px', margin: '0 0.25rem' }} />
-            Reset defaults to restore the template order.
+            The banner and the footer always stay in place.
           </p>
         </div>
 

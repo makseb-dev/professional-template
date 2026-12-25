@@ -40,7 +40,7 @@ const GROUP_ORDER: string[] = [
 
 const GROUP_META: Record<string, { label: string; description?: string }> = {
   intro: { label: 'Heading & intro', description: 'Titles, subtitles and introductory text shown above the section body.' },
-  media: { label: 'Media & images', description: 'Images and visuals. Paste an image URL to preview it.' },
+  media: { label: 'Media & images', description: 'Photos shown in this section.' },
   items: { label: 'Items list', description: 'The main cards / items rendered inside this section.' },
   cta: { label: 'Buttons & links', description: 'Call-to-action buttons and navigation links.' },
   contact: { label: 'Contact & location', description: 'Phone, email, address and map settings.' },

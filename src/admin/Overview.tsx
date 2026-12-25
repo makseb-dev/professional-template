@@ -1,201 +1,72 @@
-import { useMemo, useState } from 'react';
-import { useOutletContext, Link } from 'react-router-dom';
-import {
-  BadgePercent, FileText, HelpCircle, Image as ImageIcon, LayoutDashboard,
-  MapPin, MessagesSquare, Package, Search, Shapes, ShieldCheck, Star, Ticket,
-} from 'lucide-react';
-import type { AdminSection, SectionContent } from '../types';
-import { isOfferActive } from '../components/SectionRenderers';
+import { Link } from 'react-router-dom';
+import type { SectionContent } from '../types';
+import { arr, str } from '../types';
+import { formatDate, getOfferImage, isOfferActive, type RichOffer } from '../offer';
+import { useAdmin } from './context';
 
-function listOf(content: SectionContent, keys: string[]): Record<string, unknown>[] {
-  for (const key of keys) {
-    const v = content[key];
-    if (Array.isArray(v)) return v as Record<string, unknown>[];
-  }
-  return [];
-}
+const DAY = 864e5;
 
 export function Overview() {
-  const { sections } = useOutletContext<{ sections: AdminSection[] }>();
-  const editable = sections ?? [];
-  const [query, setQuery] = useState('');
+  const { me, sections, bookings, bookingsError } = useAdmin();
+  const contentOf = (key: string) =>
+    (sections.find((s) => s.sectionKey === key)?.content ?? {}) as SectionContent;
+  const linkTo = (key: string) =>
+    `/admin/sections/${sections.find((s) => s.sectionKey === key)?.templateSectionId}`;
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return editable;
-    return editable.filter(
-      (s) =>
-        (s.displayName || '').toLowerCase().includes(q) ||
-        s.sectionKey.toLowerCase().includes(q),
-    );
-  }, [editable, query]);
+  const offers = arr<RichOffer>(contentOf('offers'), 'items');
+  const live = offers.filter(isOfferActive);
+  const pending = bookings?.filter((b) => b.status === 'PENDING').length;
+  const confirmed = bookings?.filter((b) => b.status === 'CONFIRMED').length;
+  const limit = me.plan?.maxOffers ?? null;
+  const end = me.subscriptionEndDate;
+  const daysLeft = end ? Math.ceil((Date.parse(end) - Date.now()) / DAY) : null;
 
-  const collection = useMemo(() => {
-    const contentOf = (key: string): SectionContent =>
-      (editable.find((s) => s.sectionKey === key)?.content ?? {}) as SectionContent;
-
-    const offers = listOf(contentOf('offers'), ['items']);
-    const packages = listOf(contentOf('packages'), ['items', 'cards']);
-    const destinations = listOf(contentOf('destinations'), ['items', 'cards']);
-    const testimonials = listOf(contentOf('testimonials'), ['items']);
-    const blog = listOf(contentOf('blog'), ['items', 'posts']);
-    const faq = listOf(contentOf('faq'), ['items']);
-    const gallery = listOf(contentOf('gallery'), ['images', 'items']);
-
-    const offersLive = offers.filter((it) => isOfferActive(it as any)).length;
-    const offersMissingImage = offers.filter(
-      (it) => typeof it.imageUrl !== 'string' || !(it.imageUrl as string).trim(),
-    ).length;
-
-    return {
-      offers: offers.length,
-      offersLive,
-      offersMissingImage,
-      packages: packages.length,
-      destinations: destinations.length,
-      testimonials: testimonials.length,
-      blog: blog.length,
-      faq: faq.length,
-      gallery: gallery.length,
-    };
-  }, [editable]);
-
-  const enabled = editable.filter((s) => s.isEnabled !== false).length;
-  const disabledCount = editable.length - enabled;
-  const emptySections = editable.filter(
-    (s) => !s.content || Object.keys(s.content).length === 0,
-  ).length;
-
-  const health = useMemo(() => {
-    const warnings: { level: 'warn' | 'ok'; text: string }[] = [];
-    if (collection.offers > 0 && collection.offersMissingImage > 0) {
-      warnings.push({
-        level: 'warn',
-        text: `${collection.offersMissingImage} of ${collection.offers} offers have no image.`,
-      });
-    }
-    if (collection.offers > collection.offersLive) {
-      warnings.push({
-        level: 'warn',
-        text: `${collection.offers - collection.offersLive} offers are expired (validTo in the past).`,
-      });
-    }
-    if (disabledCount > 0) {
-      warnings.push({ level: 'warn', text: `${disabledCount} section${disabledCount > 1 ? 's are' : ' is'} disabled — they won't render on the site.` });
-    }
-    if (emptySections > 0) {
-      warnings.push({ level: 'warn', text: `${emptySections} section${emptySections > 1 ? 's have' : ' has'} no content yet.` });
-    }
-    if (warnings.length === 0) {
-      warnings.push({ level: 'ok', text: 'Everything looks healthy — all sections enabled and offers complete.' });
-    }
-    return warnings;
-  }, [collection, disabledCount, emptySections]);
-
-  const aboutLink = editable.find((s) => s.sectionKey === 'about');
-
-  const tiles = [
-    { icon: <Shapes size={20} />, value: String(editable.length), label: 'Editable sections' },
-    { icon: <Ticket size={20} />, value: `${collection.offersLive} / ${collection.offers}`, label: 'Offers live' },
-    { icon: <Package size={20} />, value: String(collection.packages), label: 'Packages' },
-    { icon: <MapPin size={20} />, value: String(collection.destinations), label: 'Destinations' },
-    { icon: <MessagesSquare size={20} />, value: String(collection.testimonials), label: 'Testimonials' },
-    { icon: <FileText size={20} />, value: String(collection.blog), label: 'Blog posts' },
-    { icon: <ImageIcon size={20} />, value: String(collection.gallery), label: 'Gallery images' },
-    { icon: <HelpCircle size={20} />, value: String(collection.faq), label: 'FAQ items' },
-  ];
+  const contact = contentOf('contact');
+  const todo: [string, string][] = [];
+  if (live.length === 0) todo.push(['Publish an offer. Your website has nothing to book yet.', '/admin/offers']);
+  const noPhoto = live.filter((o) => !getOfferImage(o)).length;
+  if (noPhoto) todo.push([`Add a photo to ${noPhoto} published offer${noPhoto > 1 ? 's' : ''}.`, '/admin/offers']);
+  const noPrice = live.filter((o) => !o.priceFrom).length;
+  if (noPrice) todo.push([`Add a price to ${noPrice} published offer${noPrice > 1 ? 's' : ''}.`, '/admin/offers']);
+  if (!str(contact, 'whatsapp') && !str(contact, 'phone')) todo.push(['Add your WhatsApp number so customers can write to you.', linkTo('contact')]);
+  if (!str(contact, 'address')) todo.push(['Add your office address.', linkTo('contact')]);
 
   return (
-    <div>
-      <h2 className="section-title" style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>
-        Overview
-      </h2>
-      <p style={{ color: 'var(--muted-foreground)', marginBottom: '2rem' }}>
-        Manage the content of your website. Every change is published with one click.
-      </p>
+    <div className="admin-page">
+      <h1>Overview</h1>
 
-      <div className="admin-stats" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
-        {tiles.map((tile, i) => (
-          <div className="admin-card admin-stat" key={i}>
-            <div className="icon-tile">{tile.icon}</div>
-            <div>
-              <div className="stat-value" style={{ fontSize: '1.35rem' }}>{tile.value}</div>
-              <div className="stat-label">{tile.label}</div>
-            </div>
-          </div>
-        ))}
-        <div className="admin-card admin-stat">
-          <div className="icon-tile"><Star size={20} /></div>
-          <div>
-            <div className="stat-value" style={{ fontSize: '1.35rem' }}>Live</div>
-            <div className="stat-label">Website status</div>
-          </div>
+      {daysLeft !== null && daysLeft <= 14 && (
+        <div className="error-banner" role="alert">
+          {daysLeft > 0
+            ? `Your subscription ends in ${daysLeft} day${daysLeft > 1 ? 's' : ''}, on ${formatDate(end, 'en-GB')}. Contact us to renew.`
+            : `Your subscription ended on ${formatDate(end, 'en-GB')}. Your website goes offline 7 days after that date.`}
         </div>
-      </div>
+      )}
 
-      <div className="admin-grid-2">
+      <div className="overview-grid">
+        <Link className="admin-card overview-main" to="/admin/bookings">
+          <strong>{pending ?? '–'}</strong>
+          <span>{pending === 1 ? 'new request to answer' : 'new requests to answer'}</span>
+          <span className="muted">{bookingsError || `${confirmed ?? '–'} confirmed`}</span>
+        </Link>
+        <Link className="admin-card" to="/admin/offers">
+          <h2>Offers</h2>
+          <p>{live.length} published{limit !== null && ` of ${limit}`}</p>
+          {offers.length > live.length && <p className="muted">{offers.length - live.length} ended</p>}
+          {limit !== null && <progress max={limit} value={Math.min(live.length, limit)} aria-label="Published offers used" />}
+        </Link>
         <div className="admin-card">
-          <h3 style={{ fontSize: '1.1rem', margin: '0 0 0.85rem' }}>
-            <ShieldCheck size={16} style={{ verticalAlign: '-3px' }} /> Content health
-          </h3>
-          <ul className="health-list">
-            {health.map((h, i) => (
-              <li key={i} className={`health-${h.level}`}>{h.text}</li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="admin-card">
-          <h3 style={{ fontSize: '1.1rem', margin: '0 0 0.85rem' }}>Quick actions</h3>
-          <div className="quick-actions">
-            <Link to="/admin/offers" className="btn btn-secondary">
-              <BadgePercent size={15} /> New offer
-            </Link>
-            <Link to="/admin/offers" className="btn btn-secondary">
-              <Ticket size={15} /> Publish offers
-            </Link>
-            {aboutLink && (
-              <Link to={`/admin/sections/${aboutLink.templateSectionId}`} className="btn btn-secondary">
-                <LayoutDashboard size={15} /> Edit about
-              </Link>
-            )}
-            <a href="/" target="_blank" rel="noreferrer" className="btn btn-secondary">
-              <Star size={15} /> View live site
-            </a>
-          </div>
+          <h2>Plan</h2>
+          <p>{me.plan?.name ?? 'No plan'}{me.template && `, ${me.template.name} design`}</p>
+          <p className="muted">{end ? `Active until ${formatDate(end, 'en-GB')}` : 'No end date'}</p>
         </div>
       </div>
 
       <div className="admin-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-          <h3 style={{ fontSize: '1.1rem' }}>Your sections</h3>
-          <div style={{ position: 'relative' }}>
-            <Search size={14} style={{ position: 'absolute', left: '0.6rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted-foreground)' }} />
-            <input
-              type="search"
-              placeholder="Filter sections…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              style={{ paddingLeft: '2rem', minWidth: 220 }}
-            />
-          </div>
-        </div>
-        {filtered.length === 0 ? (
-          <p style={{ color: 'var(--muted-foreground)' }}>No sections match “{query}”.</p>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: '0.75rem' }}>
-            {filtered.map((s) => (
-              <Link
-                key={s.templateSectionId}
-                to={`/admin/sections/${s.templateSectionId}`}
-                className="admin-nav-link"
-                style={{ border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--foreground)' }}
-              >
-                <LayoutDashboard size={16} /> {s.displayName || s.sectionKey}
-              </Link>
-            ))}
-          </div>
-        )}
+        <h2>{todo.length ? 'To do' : 'Your website is ready'}</h2>
+        {todo.length === 0
+          ? <p>Share an offer on WhatsApp or Facebook to receive requests.</p>
+          : <ul className="todo">{todo.map(([text, to]) => <li key={text}><Link to={to}>{text}</Link></li>)}</ul>}
       </div>
     </div>
   );

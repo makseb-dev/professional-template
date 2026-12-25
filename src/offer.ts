@@ -30,8 +30,8 @@ export interface RichOffer {
   hotel?: Record<string, unknown>;
   activities?: Record<string, unknown>[];
   pricing?: Record<string, unknown>;
-  requirements?: Record<string, unknown>;
-  conditions?: Record<string, unknown>;
+  requirements?: string | Record<string, unknown>;
+  conditions?: string | Record<string, unknown>;
   reviews?: Record<string, unknown>[];
   translations?: Record<string, Record<string, unknown>>;
 }
@@ -82,6 +82,43 @@ export function itemSlug(
 ): string {
   const explicit = String((item as { slug?: unknown } | null | undefined)?.slug ?? '');
   return explicit || slugify(fallback) || `item-${index}`;
+}
+
+/** Published through the end of its last day, in UTC. Same rule as the API. */
+export function isOfferActive(offer: unknown): boolean {
+  const validTo = (offer as { validTo?: unknown } | null)?.validTo;
+  if (typeof validTo !== 'string' || !validTo) return true;
+  const end = Date.parse(`${validTo.slice(0, 10)}T23:59:59.999Z`);
+  return Number.isNaN(end) || end >= Date.now();
+}
+
+/** Dated departures first, soonest at the top. */
+export function byDeparture(a: RichOffer, b: RichOffer): number {
+  return (a.departureDate || '9999').localeCompare(b.departureDate || '9999');
+}
+
+export function formatDate(value: string | null | undefined, locale: string): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(locale, {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
+export function formatPrice(amount: number, currency: string | undefined, locale: string): string {
+  return `${amount.toLocaleString(locale)} ${currency || 'DZD'}`;
+}
+
+/** Free text, or the older object form flattened to one line per entry. */
+export function textOf(value: unknown, label: (key: string) => string = (k) => k): string {
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  return Object.entries(value)
+    .map(([k, v]) => [label(k), Array.isArray(v) ? v.join(', ') : v] as const)
+    .filter(([, v]) => typeof v === 'string' && v)
+    .map(([k, v]) => `${k} : ${v}`)
+    .join('\n');
 }
 
 export function hasFlight(offer: unknown): boolean {
@@ -143,8 +180,8 @@ export function localizeOffer<T extends RichOffer>(
     flight: tr.flight ? { ...offer.flight, ...(tr.flight as Record<string, unknown>) } : offer.flight,
     hotel: tr.hotel ? { ...offer.hotel, ...(tr.hotel as Record<string, unknown>) } : offer.hotel,
     activities: Array.isArray(tr.activities) ? (tr.activities as Record<string, unknown>[]) : offer.activities,
-    requirements: tr.requirements ? (tr.requirements as Record<string, unknown>) : offer.requirements,
-    conditions: tr.conditions ? (tr.conditions as Record<string, unknown>) : offer.conditions,
+    requirements: tr.requirements ? (tr.requirements as RichOffer['requirements']) : offer.requirements,
+    conditions: tr.conditions ? (tr.conditions as RichOffer['conditions']) : offer.conditions,
     reviews: Array.isArray(tr.reviews) ? (tr.reviews as Record<string, unknown>[]) : offer.reviews,
   };
 }

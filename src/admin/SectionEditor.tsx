@@ -15,9 +15,12 @@ import { buildGroups, type FieldGroup } from './sectionGroups';
 import { PreviewPane } from './PreviewPane';
 import { isImageFieldKey } from './imageField';
 import { ImageUploader } from './fields';
+import { useAdmin } from './context';
 
 const HIDDEN_FIELDS: Record<string, string[]> = {
-  hero: ['backgroundImage'],
+  offers: ['items'], // has its own page
+  contact: ['contactForm'], // the request form is the same for every agency
+  footer: ['logo', 'copyright'], // taken from the agency profile
 };
 
 const FRIENDLY_LABELS: Record<string, string> = {
@@ -49,6 +52,8 @@ const FRIENDLY_LABELS: Record<string, string> = {
   paragraph2: 'Paragraph 2', mission: 'Mission', vision: 'Vision',
 };
 
+const LONG_TEXT = ['description', 'content', 'mission', 'vision', 'shortDescription', 'answer', 'text', 'overview'];
+
 function humanLabel(name: string): string {
   const known = FRIENDLY_LABELS[name];
   if (known) return known;
@@ -73,6 +78,7 @@ function isDateField(name: string, field: FieldSchema, value: unknown): boolean 
 
 export function SectionEditor() {
   const { templateSectionId = '' } = useParams();
+  const { updateContent } = useAdmin();
   const [details, setDetails] = useState<SectionDetails | null>(null);
   const [draft, setDraft] = useState<SectionContent>({});
   const [loading, setLoading] = useState(true);
@@ -185,17 +191,34 @@ export function SectionEditor() {
     });
   };
 
+  const hidden = HIDDEN_FIELDS[details?.sectionKey ?? ''] ?? [];
+  const groups = buildGroups(
+    details?.sectionKey ?? '',
+    Object.keys(details?.schema.fields ?? {}).filter((k) => !hidden.includes(k)),
+  );
+
   const save = async () => {
     setSaving(true);
     setErrors([]);
     setSaved(false);
     try {
       await saveSectionContent(templateSectionId, draft);
+      updateContent(templateSectionId, draft);
       setSaved(true);
       setDirty(false);
     } catch (e) {
       const err = e as Error & { fieldErrors?: { field: string; message: string }[] };
-      setErrors(err.fieldErrors ?? [{ field: '_', message: err.message }]);
+      const fields = err.fieldErrors ?? [];
+      setErrors([
+        { field: '_', message: fields.length ? 'Not saved. Fix the fields marked below, then save again.' : err.message },
+        ...fields,
+      ]);
+      // A closed group would hide the reason.
+      const bad = fields.map((f) => f.field.split(/[.[]/)[0]);
+      setOpenGroups((prev) => new Set([
+        ...prev,
+        ...groups.filter((g) => g.fields.some((f) => bad.includes(f))).map((g) => g.id),
+      ]));
     } finally {
       setSaving(false);
     }
@@ -206,12 +229,6 @@ export function SectionEditor() {
   if (!details) {
     return <div className="error-banner">Could not load section.</div>;
   }
-
-  const hidden = HIDDEN_FIELDS[details.sectionKey] ?? [];
-  const groups = buildGroups(
-    details.sectionKey,
-    Object.keys(details.schema.fields).filter((k) => !hidden.includes(k)),
-  );
 
   const toggleGroup = (id: string) => {
     setOpenGroups((prev) => {
@@ -230,14 +247,13 @@ export function SectionEditor() {
       <div className="sec-editor-top">
         <div className="sec-editor-top-info">
           <Link to="/admin" style={{ fontSize: '0.875rem', color: 'var(--muted-foreground)' }}>
-            ← Overview
+            Overview
           </Link>
           <h2 className="section-title" style={{ fontSize: '1.75rem', margin: '0.25rem 0' }}>
             {details.displayName}
           </h2>
           <p style={{ color: 'var(--muted-foreground)', margin: 0, fontSize: '0.85rem' }}>
-            Section key: <code>{details.sectionKey}</code>
-            {details.schema.description ? ` — ${details.schema.description}` : ''}
+            {details.schema.description}
           </p>
         </div>
         <div className="sec-editor-top-actions">
@@ -247,8 +263,8 @@ export function SectionEditor() {
           <button type="button" className="btn btn-secondary" onClick={expandAll} title="Expand all groups">
             <ChevronsUpDown size={15} /> Expand
           </button>
-          <button className="btn btn-primary" onClick={save} disabled={saving}>
-            {saving ? 'Saving…' : dirty ? 'Save changes' : 'Save section'}
+          <button className="btn btn-primary" onClick={save} disabled={saving || !dirty}>
+            {saving ? 'Saving…' : 'Save and publish'}
           </button>
         </div>
       </div>
@@ -256,7 +272,7 @@ export function SectionEditor() {
       {errors.filter((e) => e.field === '_').map((e, i) => (
         <div className="error-banner" key={i}>{e.message}</div>
       ))}
-      {saved && <div className="success-banner">Section saved successfully.</div>}
+      {saved && <div className="success-banner">Saved. Your website shows the change within 5 minutes.</div>}
 
       <div className="sec-editor-grid">
         <div className="sec-editor-form" ref={formRef}>
@@ -290,7 +306,7 @@ export function SectionEditor() {
         </div>
 
         <aside className="sec-editor-preview">
-          <PreviewPane sectionKey={details.sectionKey} content={draft} label={`${details.displayName} — live preview`} stageRef={previewStageRef} />
+          <PreviewPane sectionKey={details.sectionKey} content={draft} label={`${details.displayName} preview`} stageRef={previewStageRef} />
         </aside>
       </div>
     </div>
@@ -346,8 +362,7 @@ function FieldEditor({
   const imageArray =
     field.type === 'array' &&
     field.arrayItemType === 'string' &&
-    isImageFieldKey(name) &&
-    value !== undefined;
+    isImageFieldKey(name);
   return (
     <div className="field" style={{ marginBottom: '1rem' }}>
       {singleImage && (
@@ -355,6 +370,7 @@ function FieldEditor({
           label={`${label}${field.required ? ' *' : ''}${field.description ? ` — ${field.description}` : ''}`}
           images={typeof value === 'string' && value ? [value] : []}
           onChange={(v) => onChange(v[0] ?? '')}
+          single
         />
       )}
       {imageArray && (
@@ -392,7 +408,15 @@ function FieldEditor({
               ))}
             </select>
           )}
-          {!date && field.type === 'string' && !field.options && (
+          {!date && field.type === 'string' && !field.options && LONG_TEXT.includes(name) && (
+            <textarea
+              id={`field-${name}`}
+              rows={4}
+              value={typeof value === 'string' ? value : ''}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          )}
+          {!date && field.type === 'string' && !field.options && !LONG_TEXT.includes(name) && (
             <input
               id={`field-${name}`}
               type="text"
@@ -416,8 +440,8 @@ function FieldEditor({
               onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value === 'true')}
             >
               <option value="">—</option>
-              <option value="true">true</option>
-              <option value="false">false</option>
+              <option value="true">Yes</option>
+              <option value="false">No</option>
             </select>
           )}
           {field.type === 'object' && field.fields && (
@@ -548,6 +572,17 @@ function deriveItemTitle(item: unknown, index: number): string {
   return `Item ${index + 1}`;
 }
 
+/** The API checks types, so a new item cannot start with '' everywhere. */
+function blankValue(f: FieldSchema): unknown {
+  if (f.type === 'number') return 0;
+  if (f.type === 'boolean') return false;
+  if (f.type === 'array') return [];
+  if (f.type === 'object') {
+    return Object.fromEntries(Object.entries(f.fields ?? {}).map(([k, v]) => [k, blankValue(v)]));
+  }
+  return f.options?.[0] ?? '';
+}
+
 function ArrayEditor({
   field,
   value,
@@ -570,7 +605,9 @@ function ArrayEditor({
     const next = [...value];
     if (isItemObj && itemShape) {
       const blank: Record<string, unknown> = {};
-      for (const k of Object.keys(itemShape)) blank[k] = '';
+      for (const [k, f] of Object.entries(itemShape)) {
+        if (f.required) blank[k] = blankValue(f);
+      }
       next.push(blank);
     } else {
       next.push('');

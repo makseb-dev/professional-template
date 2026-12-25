@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { uploadImage } from '../api/agency';
 import {
   ImageOff, ImagePlus, Link2, Loader2, Plus, Star, Trash2, X,
 } from 'lucide-react';
@@ -14,22 +15,26 @@ export function Field({
   label,
   hint,
   required,
+  group,
   children,
 }: {
   label: string;
   hint?: string;
   required?: boolean;
+  /** Several controls inside: a label may only wrap one. */
+  group?: boolean;
   children: ReactNode;
 }) {
+  const Tag = group ? 'div' : 'label';
   return (
-    <div className="field">
+    <Tag className="field">
       <span className="field-label">
         {label}
         {required && <span className="required-dot">*</span>}
       </span>
       {children}
       {hint && <small className="field-hint">{hint}</small>}
-    </div>
+    </Tag>
   );
 }
 
@@ -208,7 +213,7 @@ export function ListEditor({
   };
 
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} group>
       {value.length > 0 && (
         <ul className="list-editor">
           {value.map((v, i) => (
@@ -249,8 +254,7 @@ export function ListEditor({
 }
 
 /* ------------------------------------------------------------------
-   ImageUploader — visual media picker. Converts local files to data
-   URLs internally and stores a plain string[] (the backend contract).
+   ImageUploader — sends photos to image storage and keeps their links.
    ------------------------------------------------------------------ */
 
 const MAX_IMAGES = 10;
@@ -272,17 +276,23 @@ export function ImageUploader({
   onChange,
   label = 'Photos',
   hint,
+  single = false,
 }: {
   images: string[];
   onChange: (images: string[]) => void;
   label?: string;
   hint?: string;
+  /** Holds one photo: a new one replaces it. */
+  single?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showLink, setShowLink] = useState(false);
   const [linkDraft, setLinkDraft] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const add = (urls: string[]) =>
+    onChange(single ? urls.slice(-1) : [...images, ...urls].slice(0, MAX_IMAGES));
 
   const readFiles = async (files: FileList | File[]) => {
     setError('');
@@ -293,25 +303,15 @@ export function ImageUploader({
       return;
     }
     setBusy(true);
-    try {
-      const urls = await Promise.all(
-        imagesOnly.map(
-          (file) =>
-            new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result));
-              reader.onerror = () => reject(new Error('File could not be read'));
-              reader.readAsDataURL(file);
-            }),
-        ),
-      );
-      onChange([...images, ...urls].slice(0, MAX_IMAGES));
-    } catch {
-      setError('One of the selected files could not be read. Please try again.');
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
+    const results = await Promise.allSettled(
+      imagesOnly.slice(0, single ? 1 : MAX_IMAGES - images.length).map(uploadImage),
+    );
+    const urls = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    const failed = results.find((r) => r.status === 'rejected');
+    if (urls.length) add(urls);
+    if (failed) setError((failed.reason as Error).message);
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = '';
   };
 
   const addLink = () => {
@@ -324,7 +324,7 @@ export function ImageUploader({
       setError('That photo is already in the list.');
       return;
     }
-    onChange([...images, v].slice(0, MAX_IMAGES));
+    add([v]);
     setError('');
     setLinkDraft('');
     setShowLink(false);
@@ -342,8 +342,9 @@ export function ImageUploader({
 
   return (
     <Field
+      group
       label={label}
-      hint={hint ?? `The first photo is the cover. Drag & drop works too.`}
+      hint={hint}
     >
       <div
         className={`uploader${busy ? ' is-busy' : ''}`}
@@ -361,14 +362,14 @@ export function ImageUploader({
             <div className="uploader-tile" key={`${i}-${src}`}>
               <div className="uploader-tile-media">
                 <TileImage src={src} alt={`Photo ${i + 1}`} />
-                {i === 0 && (
+                {i === 0 && !single && (
                   <span className="uploader-cover">
                     <Star size={10} fill="currentColor" /> Cover
                   </span>
                 )}
               </div>
               <div className="uploader-tile-tools">
-                <button
+                {!single && <><button
                   type="button"
                   className="uploader-tool"
                   onClick={() => move(i, -1)}
@@ -388,7 +389,7 @@ export function ImageUploader({
                 >
                   →
                 </button>
-                <span className="uploader-index">{i + 1}</span>
+                <span className="uploader-index">{i + 1}</span></>}
                 <button
                   type="button"
                   className="uploader-tool uploader-tool-danger"
@@ -407,7 +408,7 @@ export function ImageUploader({
                 ref={fileRef}
                 type="file"
                 accept="image/*"
-                multiple
+                multiple={!single}
                 hidden
                 disabled={busy}
                 onChange={(e) => {
@@ -415,22 +416,22 @@ export function ImageUploader({
                 }}
               />
               {busy ? <Loader2 size={20} className="spin" /> : <ImagePlus size={20} />}
-              <span>{busy ? 'Uploading…' : 'Add photos'}</span>
+              <span>{busy ? 'Uploading…' : single ? (images.length ? 'Replace photo' : 'Add photo') : 'Add photos'}</span>
             </label>
           )}
         </div>
 
         <div className="uploader-foot">
           <p>
-            Drag & drop images here, or choose them from your computer. The first
-            photo is the cover shown on cards.
+            Drop photos here or choose them from your device.
+            {!single && ' The first one is the cover.'}
           </p>
           <button
             type="button"
             className="link-btn"
             onClick={() => setShowLink((s) => !s)}
           >
-            <Link2 size={13} /> {showLink ? 'Hide link option' : 'Add a photo from a link (advanced)'}
+            <Link2 size={13} /> {showLink ? 'Hide link option' : 'Add a photo from a link'}
           </button>
         </div>
 
