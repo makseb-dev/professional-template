@@ -37,8 +37,8 @@ export function PreviewPane({
   children?: ReactNode;
 }) {
   const site = useSite();
-  const { locale, dir } = useI18n();
-  const shown = content && locale === 'ar' ? translate(content, dictionaryOf(content)) : content;
+  const { locale, dir, isMain } = useI18n();
+  const shown = content && locale === 'ar' && !isMain ? translate(content, dictionaryOf(content)) : content;
   const frameRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);

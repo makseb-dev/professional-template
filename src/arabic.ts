@@ -43,7 +43,7 @@ export const translate = <T>(value: T, dictionary: Dictionary): T =>
 
 /** Sections share their lists, so "Istanbul" is translated once. A section's own list wins. */
 export function localizeSite(data: WebsiteData, locale: string): WebsiteData {
-  if (locale !== 'ar') return data;
+  if (locale !== 'ar' || data.agency.language === 'ar') return data;
   const all: Dictionary = Object.assign({}, ...data.sections.map((s) => dictionaryOf(s.content)));
   return {
     ...data,

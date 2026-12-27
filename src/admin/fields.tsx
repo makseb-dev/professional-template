@@ -57,6 +57,7 @@ export function TextInput({
     <Field label={label} hint={hint} required={required}>
       <input
         type="text"
+        dir="auto"
         value={value || ''}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -83,6 +84,7 @@ export function TextArea({
   return (
     <Field label={label} hint={hint}>
       <textarea
+        dir="auto"
         rows={rows}
         value={value || ''}
         placeholder={placeholder}
@@ -235,6 +237,7 @@ export function ListEditor({
       <div className="list-editor-add">
         <input
           type="text"
+          dir="auto"
           value={draft}
           placeholder={placeholder}
           onChange={(e) => setDraft(e.target.value)}

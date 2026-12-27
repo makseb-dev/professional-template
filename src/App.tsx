@@ -4,7 +4,7 @@ import { PublicLayout } from './components/PublicLayout';
 import { ScrollToTop } from './components/ScrollToTop';
 import { useWebsite } from './hooks/useWebsite';
 import { localizeSite } from './arabic';
-import { useI18n } from './i18n';
+import { I18nProvider, useI18n } from './i18n';
 import { Home, OffersPage, SectionPage } from './pages/Pages';
 import { OfferDetail } from './pages/OfferDetail';
 import { ItemDetail } from './pages/ItemDetail';
@@ -25,7 +25,6 @@ function Public({ page }: { page: Page }) {
   const { data, loading, error, reload } = useWebsite();
   const { slug = '' } = useParams();
   const { t, locale, dir } = useI18n();
-  const site = useMemo(() => data && localizeSite(data, locale), [data, locale]);
 
   if (error) {
     const missing = (error as Error & { status?: number }).status === 404;
@@ -37,7 +36,13 @@ function Public({ page }: { page: Page }) {
       </main>
     );
   }
-  if (loading || !site) return <div className="site-loading" aria-busy="true"><div className="skeleton" /></div>;
+  if (loading || !data) return <div className="site-loading" aria-busy="true"><div className="skeleton" /></div>;
+  return <I18nProvider agency={data.agency}><Site data={data} page={page} slug={slug} /></I18nProvider>;
+}
+
+function Site({ data, page, slug }: { data: WebsiteData; page: Page; slug: string }) {
+  const { locale } = useI18n();
+  const site = useMemo(() => localizeSite(data, locale), [data, locale]);
   return <PublicLayout data={site}>{page({ data: site, slug })}</PublicLayout>;
 }
 

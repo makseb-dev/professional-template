@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { fetchBookings, fetchMe, fetchSections, signout } from '../api/agency';
 import type { AdminSection, Booking, Me } from '../types';
+import { I18nProvider } from '../i18n';
 import { SiteContext } from '../site';
 import type { AdminContext } from './context';
 
@@ -98,13 +99,13 @@ export function AdminLayout() {
   };
 
   const context: AdminContext = {
-    me, sections, setSections, bookings, bookingsError, setBookings, reloadBookings,
+    me, reload: load, sections, setSections, bookings, bookingsError, setBookings, reloadBookings,
     updateContent: (id, content) =>
       setSections((prev) => prev.map((s) => (s.templateSectionId === id ? { ...s, content } : s))),
   };
 
   return (
-    <SiteContext.Provider value={site}>
+    <I18nProvider agency={me}><SiteContext.Provider value={site}>
       <div className="admin-shell">
         <aside className="admin-sidebar">
           <div className="admin-brand">
@@ -134,6 +135,6 @@ export function AdminLayout() {
         </aside>
         <main className="admin-body"><Outlet context={context} /></main>
       </div>
-    </SiteContext.Provider>
+    </SiteContext.Provider></I18nProvider>
   );
 }
