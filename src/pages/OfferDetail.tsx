@@ -5,8 +5,8 @@ import { shownItems, num, obj, str } from '../types';
 import { useI18n } from '../i18n';
 import { duration } from '../translations';
 import {
-  formatDate, formatPrice, getCoordinates, getOfferGallery, isOfferActive, localizeOffer,
-  offerUrlId, osmEmbedUrl, slugify, textOf, type RichOffer,
+  formatDate, formatPrice, getCoordinates, getOfferGallery, isOfferActive, isOfferAt, localizeOffer,
+  osmEmbedUrl, textOf, type RichOffer,
 } from '../offer';
 import { getSection } from '../components/SectionsView';
 import { DetailHead } from '../components/DetailHead';
@@ -20,7 +20,7 @@ export function OfferDetail({ data, slug }: { data: WebsiteData | null; slug: st
 
   const found = shownItems<RichOffer>(getSection(data?.sections, 'offers')?.content ?? {}, 'items')
     .filter(isOfferActive)
-    .find((o) => offerUrlId(o) === slug || o.id === slug || slugify(str(o, 'title')) === slug);
+    .find((o) => isOfferAt(o, slug));
   const offer = found && (isMain ? found : localizeOffer(found, locale));
   useTitle(offer?.title, data?.agency.name);
 

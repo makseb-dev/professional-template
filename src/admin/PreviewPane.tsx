@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { ExternalLink, Monitor, RefreshCw } from 'lucide-react';
-import { SECTION_RENDERERS } from '../components/SectionRenderers';
+import { hasRenderer, SiteSection } from '../components/SectionsView';
 import { dictionaryOf, translate } from '../arabic';
 import { useI18n } from '../i18n';
 import { useSite } from '../site';
@@ -64,7 +64,6 @@ export function PreviewPane({
     return () => ro.disconnect();
   }, [sectionKey, nonce]);
 
-  const Renderer = SECTION_RENDERERS[sectionKey];
   const routeTo = externalHref !== undefined ? externalHref : ROUTE_BY_SECTION[sectionKey];
 
   return (
@@ -114,8 +113,8 @@ export function PreviewPane({
               inert
               style={{ width: DESIGN_WIDTH }}
             >
-              {children ?? (Renderer ? (
-                <Renderer content={shown ?? {}} featured />
+              {children ?? (hasRenderer(sectionKey) ? (
+                <SiteSection name={sectionKey} content={shown ?? {}} featured />
               ) : (
                 <div className="preview-empty">
                   Open the website to see this part.

@@ -1,7 +1,8 @@
 import { SiteHeader } from './SiteHeader';
 import { SiteFooter } from './SiteFooter';
 import { useI18n } from '../i18n';
-import { SiteContext } from '../site';
+import { isPremium, SiteContext } from '../site';
+import { ActionBar, Footer, Header } from '../flagship/Layout';
 import type { WebsiteData } from '../types';
 
 export function PublicLayout({
@@ -15,9 +16,20 @@ export function PublicLayout({
   return (
     <SiteContext.Provider value={data}>
       <div className="app site" lang={locale} dir={dir} data-template={data?.template?.templateId}>
-        <SiteHeader data={data} />
-        <main>{children}</main>
-        <SiteFooter data={data} />
+        {!data || isPremium(data) ? (
+          <>
+            <SiteHeader data={data} />
+            <main>{children}</main>
+            <SiteFooter data={data} />
+          </>
+        ) : (
+          <>
+            <Header data={data} />
+            <main>{children}</main>
+            <Footer data={data} />
+            <ActionBar data={data} />
+          </>
+        )}
       </div>
     </SiteContext.Provider>
   );

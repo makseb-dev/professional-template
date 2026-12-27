@@ -66,6 +66,9 @@ export function getOfferSlug(offer: RichOffer | Record<string, unknown>): string
   return offerUrlId(offer);
 }
 
+export const isOfferAt = (o: RichOffer, slug: string) =>
+  offerUrlId(o) === slug || o.id === slug || slugify(o.title) === slug;
+
 export function slugify(value: string): string {
   return String(value || '')
     .toLowerCase()
@@ -95,6 +98,22 @@ export function isOfferActive(offer: unknown): boolean {
 /** Dated departures first, soonest at the top. */
 export function byDeparture(a: RichOffer, b: RichOffer): number {
   return (a.departureDate || '9999').localeCompare(b.departureDate || '9999');
+}
+
+export const offerPlace = (o: RichOffer): string => o.destination || o.title;
+
+/**
+ * Offers matching ?destination=, ?month=YYYY-MM and ?flight=1. Offers without a
+ * date fit any month. A destination nobody sells any more is ignored.
+ */
+export function searchOffers(offers: RichOffer[], params: URLSearchParams): RichOffer[] {
+  const place = params.get('destination');
+  const month = params.get('month');
+  const known = offers.some((o) => offerPlace(o) === place);
+  return offers.filter((o) =>
+    (!known || offerPlace(o) === place)
+    && (!month || !o.departureDate || o.departureDate.startsWith(month))
+    && (!params.get('flight') || hasFlight(o)));
 }
 
 export function formatDate(value: string | null | undefined, locale: string): string {

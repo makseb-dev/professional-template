@@ -7,8 +7,11 @@ after(() => vite.close());
 const { whatsappNumber, whatsappUrl } = await vite.ssrLoadModule('/src/site.ts');
 const { arr, shownItems } = await vite.ssrLoadModule('/src/types.ts');
 const { isOfferActive } = await vite.ssrLoadModule('/src/offer.ts');
+const { pageExists } = await vite.ssrLoadModule('/src/site.ts');
+const { refusedFields } = await vite.ssrLoadModule('/src/components/RequestForm.tsx');
+const { iconFor } = await vite.ssrLoadModule('/src/flagship/icons.ts');
 const { siteLanguages } = await vite.ssrLoadModule('/src/i18n.tsx');
-const { slugify } = await vite.ssrLoadModule('/src/offer.ts');
+const { slugify, searchOffers } = await vite.ssrLoadModule('/src/offer.ts');
 const { localizeSite, pairs, textsIn, withArabic } = await vite.ssrLoadModule('/src/arabic.ts');
 const { duration, translations } = await vite.ssrLoadModule('/src/translations.ts');
 
@@ -89,4 +92,46 @@ test('an agency shows its own language, plus the ones unlocked', () => {
 test('Arabic titles make readable links, Latin ones are unchanged', () => {
   assert.equal(slugify('إسطنبول الجميلة، 2027!'), 'اسطنبول-الجميلة-2027');
   assert.equal(slugify('  Fès & Médina '), 'fes-medina');
+});
+
+test('links typed by an agency only open pages that exist', () => {
+  const section = (sectionKey, content, isEnabled = true) => ({ sectionKey, content, isEnabled });
+  const site = { agency: {}, sections: [
+    section('offers', { items: [{ title: 'Rome', slug: 'rome' }, { title: 'Old', slug: 'old', validTo: '2020-01-01' }] }),
+    section('destinations', { cards: [{ title: 'إسطنبول' }] }),
+    section('contact', {}),
+    section('blog', { items: [{ title: 'A' }] }, false),
+    section('gallery', { images: [] }),
+  ] };
+  const open = ['/', '/offers', '/offers?month=2027-01', '/offers/rome', '/support#form', `/destinations/${encodeURIComponent(slugify('إسطنبول'))}`];
+  const closed = ['/templates', '/offers/old', '/offers/rome/x', '/blog', '/gallery', '/support/x', '/admin', '/destinations/%'];
+  for (const path of open) assert.equal(pageExists(site, path), true, path);
+  for (const path of closed) assert.equal(pageExists(site, path), false, path);
+});
+
+test('trip search filters by destination, month and flight', () => {
+  const offers = [
+    { title: 'Rome', destination: 'Rome', departureDate: '2027-01-10', flight: { airline: 'AH' } },
+    { title: 'Bali', destination: 'Bali', departureDate: '2027-02-10' },
+    { title: 'Fes', destination: 'Fes' },
+  ];
+  const found = (q) => searchOffers(offers, new URLSearchParams(q)).map((o) => o.title);
+  assert.deepEqual(found(''), ['Rome', 'Bali', 'Fes']);
+  assert.deepEqual(found('destination=Bali'), ['Bali']);
+  assert.deepEqual(found('month=2027-01'), ['Rome', 'Fes']); // no date fits any month
+  assert.deepEqual(found('flight=1'), ['Rome']);
+  assert.deepEqual(found('destination=Bali&month=2027-01'), []);
+  assert.deepEqual(found('destination=Gone'), ['Rome', 'Bali', 'Fes']);
+});
+
+test('fields the API refuses are shown on the form', () => {
+  assert.deepEqual(refusedFields({ status: 400, message: 'customerPhone must be a phone; adults must not be less than 1' }), ['phone', 'adults']);
+  assert.deepEqual(refusedFields({ status: 400, fieldErrors: [{ field: 'customerEmail' }] }), ['email']);
+  assert.deepEqual(refusedFields({ status: 500, message: 'customerPhone' }), []);
+});
+
+test('service icons accept names and icon addresses', () => {
+  assert.ok(iconFor('Flight'));
+  assert.equal(iconFor('https://api.iconify.design/lucide/plane.svg'), iconFor('plane'));
+  assert.equal(iconFor('whatever'), undefined);
 });
