@@ -2,10 +2,10 @@
 
 One Vite + React + TypeScript app for every agency. It renders two designs, chosen by the agency's template:
 
-- `template_02` Flagship: departures board, navy and yellow.
+- `template_02` Flagship: "Departures". Boarding-pass offers, split-flap board, cobalt and vermilion. Everything is in `src/flagship`.
 - `template_03` Premium: horseshoe arch photos, deep green and brass.
 
-Shared markup is in `src/components`. Both designs are in `src/site.css`, under `[data-template]`. `src/styles.css` holds the base and the dashboard.
+`src/components` holds what both designs share, plus Premium's sections. Premium's styles are in `src/site.css`. `src/styles.css` holds the base and the dashboard.
 
 ## Run
 

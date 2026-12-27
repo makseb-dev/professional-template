@@ -12,6 +12,7 @@ import {
   offerUrlId, type RichOffer,
 } from '../offer';
 import { agencyContact, isPremium, useSite, whatsappUrl } from '../site';
+import { Ticket } from '../flagship/Ticket';
 import { RequestForm } from './RequestForm';
 import { SmartLink } from './SmartLink';
 
@@ -45,46 +46,7 @@ function Shell({
 }
 
 /* ============================== HERO ============================== */
-function DeparturesBoard() {
-  const { t, locale, isMain } = useI18n();
-  const site = useSite();
-  const section = site?.sections.find((s) => s.sectionKey === 'offers' && s.isEnabled !== false);
-  const offers = shownItems<RichOffer>(section?.content ?? {}, 'items')
-    .filter(isOfferActive)
-    .sort(byDeparture)
-    .slice(0, 5);
-  if (offers.length === 0) return null;
-  return (
-    <div className="board">
-      <div className="board-head" aria-hidden="true">
-        <span>{t('board.destination')}</span>
-        <span>{t('board.departure')}</span>
-        <span>{t('board.length')}</span>
-        <span>{t('board.price')}</span>
-      </div>
-      <ul>
-        {offers.map((raw, i) => {
-          const o = isMain ? raw : localizeOffer(raw, locale);
-          return (
-            <li key={offerUrlId(o)} style={{ animationDelay: `${i * 90}ms` }}>
-              <Link to={`/offers/${offerUrlId(o)}`}>
-                <strong>{str(o, 'destination', str(o, 'title'))}</strong>
-                <span>{formatDate(o.departureDate, locale) || t('board.flexible')}</span>
-                <span>{o.durationDays ? duration(o.durationDays, 'days', locale) : ''}</span>
-                <span className="board-price">
-                  {o.priceFrom ? formatPrice(o.priceFrom, o.currency, locale) : t('board.ask')}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 export function Hero({ content }: SectionProps) {
-  const site = useSite();
   const primary = obj(content, 'ctaButton');
   const secondary = obj(content, 'secondaryCTA');
   const image = str(content, 'backgroundImage');
@@ -97,18 +59,17 @@ export function Hero({ content }: SectionProps) {
         <p className="hero-lead">{str(content, 'description')}</p>
         <div className="hero-cta">
           {str(primary, 'text') && (
-            <SmartLink className="btn btn-primary btn-lg" to={str(primary, 'link', '/offers')}>
+            <SmartLink className="btn btn-primary btn-lg" to={str(primary, 'link')} fallback="/offers">
               {str(primary, 'text')}
             </SmartLink>
           )}
           {str(secondary, 'text') && (
-            <SmartLink className="btn btn-outline btn-lg" to={str(secondary, 'link', '/support')}>
+            <SmartLink className="btn btn-outline btn-lg" to={str(secondary, 'link')} fallback="/support">
               {str(secondary, 'text')}
             </SmartLink>
           )}
         </div>
       </div>
-      {!isPremium(site) && <div className="container"><DeparturesBoard /></div>}
     </section>
   );
 }
@@ -236,6 +197,10 @@ export function Packages(props: SectionProps) {
 
 /* ============================== OFFERS ============================== */
 export function OfferCard({ offer }: { offer: RichOffer }) {
+  return isPremium(useSite()) ? <PremiumOffer offer={offer} /> : <Ticket offer={offer} />;
+}
+
+function PremiumOffer({ offer }: { offer: RichOffer }) {
   const { t, locale, isMain } = useI18n();
   const o = isMain ? offer : localizeOffer(offer, locale);
   const image = getOfferImage(o);
@@ -256,7 +221,7 @@ export function OfferCard({ offer }: { offer: RichOffer }) {
         <p className="offer-facts">{facts}</p>
         <p className="offer-sub">{str(o, 'tagline', str(o, 'subtitle'))}</p>
         {rating > 0 && (
-          <p className="offer-rating"><Star size={14} fill="currentColor" aria-hidden="true" /> {rating.toFixed(1)} / 5</p>
+          <p className="offer-rating"><Star size={14} fill="currentColor" aria-hidden="true" /> <bdi dir="ltr">{rating.toFixed(1)} / 5</bdi></p>
         )}
         <p className="offer-price">
           {o.priceFrom
@@ -309,7 +274,7 @@ export function Testimonials(props: SectionProps) {
             <figcaption>
               {str(q, 'authorImage') && <img src={str(q, 'authorImage')} alt="" loading="lazy" />}
               {str(q, 'authorName')}
-              {num(q, 'rating') > 0 && <span>{num(q, 'rating')} / 5</span>}
+              {num(q, 'rating') > 0 && <bdi dir="ltr">{num(q, 'rating')} / 5</bdi>}
             </figcaption>
           </figure>
         ))}

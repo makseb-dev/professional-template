@@ -1,13 +1,8 @@
 import type { WebsiteData } from '../types';
 import { shownItems, str } from '../types';
 import { useI18n } from '../i18n';
-import { agencyContact, whatsappUrl } from '../site';
+import { agencyContact, socialLinks, whatsappUrl } from '../site';
 import { SmartLink } from './SmartLink';
-
-const NETWORKS: Record<string, string> = {
-  facebook: 'Facebook', insta: 'Instagram', instagram: 'Instagram', tiktok: 'TikTok',
-  youtube: 'YouTube', linkedin: 'LinkedIn', twitter: 'X',
-};
 
 export function SiteFooter({ data }: { data: WebsiteData | null }) {
   const { t } = useI18n();
@@ -16,12 +11,7 @@ export function SiteFooter({ data }: { data: WebsiteData | null }) {
   const content = data.sections.find((s) => s.sectionKey === 'footer')?.content ?? {};
   const contact = agencyContact(data);
   const wa = whatsappUrl(contact.whatsapp);
-  const own = shownItems<{ platform: string; url: string }>(content, 'socialIcons');
-  const socials = own.length
-    ? own
-    : Object.entries(data.agency.contacts ?? {})
-        .filter(([k, v]) => NETWORKS[k] && typeof v === 'string')
-        .map(([platform, url]) => ({ platform, url: url as string }));
+  const socials = socialLinks(data);
 
   return (
     <footer className="site-footer">
@@ -45,8 +35,8 @@ export function SiteFooter({ data }: { data: WebsiteData | null }) {
           <ul>
             {socials.map((s, i) => (
               <li key={i}>
-                <SmartLink to={str(s, 'url')}>
-                  {NETWORKS[str(s, 'platform').toLowerCase()] ?? str(s, 'platform')}
+                <SmartLink to={s.url}>
+                  {s.name}
                 </SmartLink>
               </li>
             ))}

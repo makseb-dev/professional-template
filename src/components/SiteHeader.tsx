@@ -2,8 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import type { WebsiteData } from '../types';
-import { shownItems, isEnabled } from '../types';
-import { NAV_LINKS } from '../config';
+import { navLinks } from '../site';
 import { useTheme } from '../hooks/useTheme';
 import { useI18n } from '../i18n';
 import { LANGUAGE_NAMES, type Locale } from '../translations';
@@ -26,11 +25,7 @@ export function SiteHeader({ data }: { data: WebsiteData | null }) {
   }, [menuOpen]);
 
   const name = data?.agency.name ?? '';
-  const links = NAV_LINKS.filter(({ section, list }) => {
-    if (!section) return true;
-    const s = data?.sections.find((x) => x.sectionKey === section);
-    return s && isEnabled(s) && (!list || shownItems(s.content, list).length > 0);
-  }).map((n) => (
+  const links = navLinks(data).map((n) => (
     <NavLink key={n.to} to={n.to} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
       {t(n.key)}
     </NavLink>

@@ -1,18 +1,27 @@
 import { useState } from 'react';
 import type { WebsiteData } from '../types';
 import { shownItems, str } from '../types';
-import { getSection, PageHero, renderHomeSections } from '../components/SectionsView';
-import { OfferCard, SECTION_RENDERERS } from '../components/SectionRenderers';
+import { getSection, PageHero, renderHomeSections, SiteSection } from '../components/SectionsView';
+import { OfferCard } from '../components/SectionRenderers';
 import { useI18n } from '../i18n';
 import { byDeparture, hasFlight, isOfferActive, type RichOffer } from '../offer';
-import { useTitle } from '../site';
+import { isPremium, useTitle } from '../site';
+import { EnquiryBand } from '../flagship/Layout';
+import { FlagshipOffers } from '../flagship/OffersPage';
 import { NotFound } from './NotFound';
 
 interface Props { data: WebsiteData | null }
 
 export function Home({ data }: Props) {
   useTitle(data?.agency.name);
-  return <>{renderHomeSections(data?.sections ?? [])}</>;
+  const sections = data?.sections ?? [];
+  return (
+    <>
+      {!isPremium(data) && !getSection(sections, 'hero') && <h1 className="sr-only">{data?.agency.name}</h1>}
+      {renderHomeSections(sections)}
+      {!isPremium(data) && !getSection(sections, 'contact') && <EnquiryBand />}
+    </>
+  );
 }
 
 /** An inner page: the first section gives the title, the others follow it. */
@@ -26,14 +35,17 @@ export function SectionPage({ data, keys }: Props & { keys: string[] }) {
       <PageHero title={title} text={str(main.content, 'description')} />
       {keys.map((key) => {
         const section = getSection(data?.sections, key);
-        const Renderer = SECTION_RENDERERS[key];
-        return section && <Renderer key={key} content={section.content} />;
+        return section && <SiteSection key={key} name={key} content={section.content} />;
       })}
     </>
   );
 }
 
 export function OffersPage({ data }: Props) {
+  return data && !isPremium(data) ? <FlagshipOffers data={data} /> : <PremiumOffers data={data} />;
+}
+
+function PremiumOffers({ data }: Props) {
   const { t } = useI18n();
   const [flightsOnly, setFlightsOnly] = useState(false);
   const content = getSection(data?.sections, 'offers')?.content ?? {};
