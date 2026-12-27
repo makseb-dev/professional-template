@@ -7,6 +7,8 @@ after(() => vite.close());
 const { whatsappNumber, whatsappUrl } = await vite.ssrLoadModule('/src/site.ts');
 const { arr, shownItems } = await vite.ssrLoadModule('/src/types.ts');
 const { isOfferActive } = await vite.ssrLoadModule('/src/offer.ts');
+const { siteLanguages } = await vite.ssrLoadModule('/src/i18n.tsx');
+const { slugify } = await vite.ssrLoadModule('/src/offer.ts');
 const { localizeSite, pairs, textsIn, withArabic } = await vite.ssrLoadModule('/src/arabic.ts');
 const { duration, translations } = await vite.ssrLoadModule('/src/translations.ts');
 
@@ -60,7 +62,7 @@ test('saving keeps only translations that still match a text', () => {
   assert.deepEqual(textsIn({ title: 'Visa', icon: 'plane', price: '1000', ar: { x: 'y' } }), ['Visa']);
   assert.deepEqual(withArabic({ title: 'Visa', ar: { old: 'قديم' } }, { Visa: ' تأشيرة ', old: 'قديم' }), { title: 'Visa', ar: { Visa: 'تأشيرة' } });
   assert.deepEqual(withArabic({ title: 'Visa', ar: {} }, { Visa: ' ' }), { title: 'Visa' });
-  assert.equal(localizeSite({ sections: [{ content: { title: 'constructor', ar: {} } }] }, 'ar').sections[0].content.title, 'constructor');
+  assert.equal(localizeSite({ agency: {}, sections: [{ content: { title: 'constructor', ar: {} } }] }, 'ar').sections[0].content.title, 'constructor');
 });
 
 test('older offer translations are read into the list', () => {
@@ -74,4 +76,17 @@ test('every interface text exists in Arabic, with Arabic plurals', () => {
   for (const [key, text] of Object.entries(translations.ar)) assert.match(text, /\p{Script=Arabic}/u, key);
   assert.deepEqual([1, 2, 7, 11].map((n) => duration(n, 'days', 'ar')), ['يوم واحد', 'يومان', '7 أيام', '11 يومًا']);
   assert.equal(duration(1, 'nights', 'fr'), '1 nuit');
+});
+
+test('an agency shows its own language, plus the ones unlocked', () => {
+  assert.deepEqual(siteLanguages({ language: 'ar', languages: [] }), ['ar']);
+  assert.deepEqual(siteLanguages({ language: 'fr', languages: ['ar', 'fr'] }), ['fr', 'ar']);
+  assert.deepEqual(siteLanguages({}), ['fr', 'ar', 'en']); // API without the fields
+  const arabic = { agency: { language: 'ar' }, sections: [{ content: { title: 'Visa', ar: { Visa: 'x' } } }] };
+  assert.equal(localizeSite(arabic, 'ar'), arabic);
+});
+
+test('Arabic titles make readable links, Latin ones are unchanged', () => {
+  assert.equal(slugify('إسطنبول الجميلة، 2027!'), 'اسطنبول-الجميلة-2027');
+  assert.equal(slugify('  Fès & Médina '), 'fes-medina');
 });

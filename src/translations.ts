@@ -1,4 +1,5 @@
 export type Locale = 'fr' | 'en' | 'ar';
+export const LANGUAGE_NAMES: Record<Locale, string> = { fr: 'Français', ar: 'العربية', en: 'English' };
 
 /** key: [French, English, Arabic] */
 const TEXT: Record<string, [string, string, string]> = {

@@ -220,6 +220,8 @@ dl, dd, figure, blockquote { margin: 0; }
 .overview-grid p { margin-bottom: 0.25rem; }
 .overview-grid progress { width: 100%; height: 8px; accent-color: var(--secondary); }
 .overview-grid a:hover { border-color: var(--foreground); }
+.language-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.language-card select { min-height: 44px; min-width: 11rem; padding: 0 0.75rem; border: 1px solid var(--input); border-radius: var(--radius); background: var(--card); color: inherit; font: inherit; }
 .overview-main { display: grid; align-content: start; }
 .overview-main strong { font-size: 2.5rem; line-height: 1.1; }
 .todo li + li { border-top: 1px solid var(--border); }

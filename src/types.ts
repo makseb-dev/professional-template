@@ -1,3 +1,5 @@
+import type { Locale } from './translations';
+
 export type SectionContent = Record<string, unknown>;
 
 export interface SectionEntry {
@@ -17,6 +19,10 @@ export interface AgencyInfo {
   contacts?: Record<string, unknown> | null;
   logo?: string | null;
   website?: string | null;
+  /** Main language of the website, the one its content is written in. */
+  language?: Locale;
+  /** Extra languages unlocked for this agency. */
+  languages?: Locale[];
 }
 
 export interface WebsiteData {

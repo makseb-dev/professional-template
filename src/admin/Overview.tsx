@@ -1,4 +1,8 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { setLanguage } from '../api/agency';
+import { LANGUAGE_NAMES, type Locale } from '../translations';
+import { ConfirmDialog } from './fields';
 import type { SectionContent } from '../types';
 import { arr, str } from '../types';
 import { formatDate, getOfferImage, isOfferActive, type RichOffer } from '../offer';
@@ -62,12 +66,58 @@ export function Overview() {
         </div>
       </div>
 
+      {me.language && <LanguageCard language={me.language} />}
+
       <div className="admin-card">
         <h2>{todo.length ? 'To do' : 'Your website is ready'}</h2>
         {todo.length === 0
           ? <p>Share an offer on WhatsApp or Facebook to receive requests.</p>
           : <ul className="todo">{todo.map(([text, to]) => <li key={text}><Link to={to}>{text}</Link></li>)}</ul>}
       </div>
+    </div>
+  );
+}
+
+function LanguageCard({ language }: { language: Locale }) {
+  const { reload } = useAdmin();
+  const [next, setNext] = useState<Locale | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const save = async () => {
+    if (!next) return;
+    setBusy(true);
+    setError('');
+    try {
+      await setLanguage(next);
+      await reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      setNext(null);
+    }
+  };
+
+  return (
+    <div className="admin-card language-card">
+      <div>
+        <h2><label htmlFor="site-language">Website language</label></h2>
+        <p className="muted">Menus, buttons and dates use this language. Write your offers and pages in it too.</p>
+        {error && <p className="field-error" role="alert">{error}</p>}
+      </div>
+      <select id="site-language" value={language} onChange={(e) => setNext(e.target.value as Locale)}>
+        {Object.entries(LANGUAGE_NAMES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+      </select>
+      <ConfirmDialog
+        open={next !== null}
+        title={`Change your website to ${next ? LANGUAGE_NAMES[next] : ''}?`}
+        message={`Menus and buttons change. Texts you wrote yourself are not translated: you will need to rewrite them.${next === 'en' ? ' Texts you never edited stay in French.' : ''}`}
+        confirmLabel="Change language"
+        busy={busy}
+        onConfirm={save}
+        onCancel={() => setNext(null)}
+      />
     </div>
   );
 }

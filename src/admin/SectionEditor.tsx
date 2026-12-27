@@ -13,6 +13,7 @@ import { fetchSectionDetails, saveSectionContent } from '../api/agency';
 import type { FieldSchema, SectionContent, SectionDetails } from '../types';
 import { buildGroups, type FieldGroup } from './sectionGroups';
 import { dictionaryOf, textsIn, withArabic } from '../arabic';
+import { siteLanguages } from '../i18n';
 import { ArabicFields } from './ArabicFields';
 import { PreviewPane } from './PreviewPane';
 import { isImageFieldKey } from './imageField';
@@ -80,7 +81,8 @@ function isDateField(name: string, field: FieldSchema, value: unknown): boolean 
 
 export function SectionEditor() {
   const { templateSectionId = '' } = useParams();
-  const { updateContent } = useAdmin();
+  const { me, updateContent } = useAdmin();
+  const hasArabic = siteLanguages(me).slice(1).includes('ar');
   const [details, setDetails] = useState<SectionDetails | null>(null);
   const [draft, setDraft] = useState<SectionContent>({});
   const [loading, setLoading] = useState(true);
@@ -200,7 +202,7 @@ export function SectionEditor() {
   );
 
   // Offers are translated on their own page.
-  const texts = textsIn(Object.fromEntries(Object.entries(draft).filter(([k]) => !hidden.includes(k))));
+  const texts = !hasArabic ? [] : textsIn(Object.fromEntries(Object.entries(draft).filter(([k]) => !hidden.includes(k))));
   const arabicGroup: FieldGroup = {
     id: 'arabic',
     label: 'Arabic',
@@ -428,6 +430,7 @@ function FieldEditor({
           {!date && field.type === 'string' && !field.options && LONG_TEXT.includes(name) && (
             <textarea
               id={`field-${name}`}
+              dir="auto"
               rows={4}
               value={typeof value === 'string' ? value : ''}
               onChange={(e) => onChange(e.target.value)}
@@ -437,6 +440,7 @@ function FieldEditor({
             <input
               id={`field-${name}`}
               type="text"
+              dir="auto"
               value={typeof value === 'string' ? value : ''}
               onChange={(e) => onChange(e.target.value)}
             />
@@ -677,6 +681,7 @@ function ArrayEditor({
           <div key={i} className="array-editor-item">
             <input
               type="text"
+              dir="auto"
               value={typeof item === 'string' ? item : typeof item === 'number' ? String(item) : ''}
               onChange={(e) => updateItem(i, field.arrayItemType === 'number' ? Number(e.target.value) : e.target.value)}
             />

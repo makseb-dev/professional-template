@@ -15,19 +15,19 @@ import { useTitle } from '../site';
 import { NotFound } from './NotFound';
 
 export function OfferDetail({ data, slug }: { data: WebsiteData | null; slug: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, isMain } = useI18n();
   const [photo, setPhoto] = useState(0);
 
   const found = shownItems<RichOffer>(getSection(data?.sections, 'offers')?.content ?? {}, 'items')
     .filter(isOfferActive)
     .find((o) => offerUrlId(o) === slug || o.id === slug || slugify(str(o, 'title')) === slug);
-  useTitle(found && localizeOffer(found, locale).title, data?.agency.name);
+  const offer = found && (isMain ? found : localizeOffer(found, locale));
+  useTitle(offer?.title, data?.agency.name);
 
-  if (!found) {
+  if (!offer) {
     return <NotFound title="detail.notFound" text="detail.notFoundText" to="/offers" link="nav.offers" />;
   }
 
-  const offer = localizeOffer(found, locale);
   const gallery = getOfferGallery(offer);
   const hotel = obj(offer, 'hotel');
   const flight = obj(offer, 'flight');

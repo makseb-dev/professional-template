@@ -1,4 +1,5 @@
 import { api, AGENCY_ID } from './client';
+import type { Locale } from '../translations';
 import type {
   AdminSection,
   Booking,
@@ -35,6 +36,11 @@ export async function signin(
 export const signout = () => api.post<void>('/auth/logout', {});
 
 export const fetchMe = () => api.get<Me>('/auth/me');
+
+export async function setLanguage(language: Locale): Promise<void> {
+  await api.patch('/auth/me', { language });
+  resetWebsiteCache();
+}
 
 export interface TripRequest {
   offerId?: string;

@@ -46,7 +46,7 @@ function Shell({
 
 /* ============================== HERO ============================== */
 function DeparturesBoard() {
-  const { t, locale } = useI18n();
+  const { t, locale, isMain } = useI18n();
   const site = useSite();
   const section = site?.sections.find((s) => s.sectionKey === 'offers' && s.isEnabled !== false);
   const offers = shownItems<RichOffer>(section?.content ?? {}, 'items')
@@ -64,7 +64,7 @@ function DeparturesBoard() {
       </div>
       <ul>
         {offers.map((raw, i) => {
-          const o = localizeOffer(raw, locale);
+          const o = isMain ? raw : localizeOffer(raw, locale);
           return (
             <li key={offerUrlId(o)} style={{ animationDelay: `${i * 90}ms` }}>
               <Link to={`/offers/${offerUrlId(o)}`}>
@@ -236,8 +236,8 @@ export function Packages(props: SectionProps) {
 
 /* ============================== OFFERS ============================== */
 export function OfferCard({ offer }: { offer: RichOffer }) {
-  const { t, locale } = useI18n();
-  const o = localizeOffer(offer, locale);
+  const { t, locale, isMain } = useI18n();
+  const o = isMain ? offer : localizeOffer(offer, locale);
   const image = getOfferImage(o);
   const discount = num(o, 'discountPercentage');
   const rating = num(o, 'rating');

@@ -8,7 +8,7 @@ import {
   formatDate, formatPrice, isOfferActive, offerUrlId, slugify, textOf, type RichOffer,
 } from '../offer';
 import { dictionaryOf, pairs, textsIn, translate, withArabic, type Dictionary } from '../arabic';
-import { useI18n } from '../i18n';
+import { siteLanguages, useI18n } from '../i18n';
 import { useSite } from '../site';
 import { ArabicFields } from './ArabicFields';
 import { useAdmin } from './context';
@@ -82,6 +82,7 @@ function getGal(draft: OfferRow): string[] {
 
 export function OffersEditor() {
   const { me, sections, updateContent } = useAdmin();
+  const hasArabic = siteLanguages(me).slice(1).includes('ar');
   const section = sections.find((s) => s.sectionKey === 'offers');
   const items = arr<OfferRow>(section?.content ?? {}, 'items');
 
@@ -151,10 +152,10 @@ export function OffersEditor() {
     const slug = slugify(str(draft, 'slug')) || uniqueSlug(title);
     // Its Arabic moves to the section's list, which is what the form edits.
     const { ar: _moved, ...translations } = sub(draft.translations);
-    const ready = { ...draft, title, slug, translations };
+    const ready = { ...draft, title, slug, ...(hasArabic && { translations }) };
     const next = [...items];
     next[editing ?? items.length] = ready;
-    void persist(next, 'Offer published.', arabic);
+    void persist(next, 'Offer published.', hasArabic ? arabic : undefined);
   };
 
   const share = (it: OfferRow) => {
@@ -269,8 +270,9 @@ function OfferModal({
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(['basics', 'media', 'dates', 'pricing']));
 
   const site = useSite();
-  const { locale, dir } = useI18n();
-  const card = locale === 'ar' ? translate({ ...draft, translations: {} }, arabic) : draft;
+  const { locale, dir, isMain } = useI18n();
+  const hasArabic = siteLanguages(site?.agency).slice(1).includes('ar');
+  const card = locale === 'ar' && !isMain ? translate({ ...draft, translations: {} }, arabic) : draft;
   const toggleGroup = (id: string) => {
     setOpenGroups((prev) => {
       const next = new Set(prev);
@@ -366,9 +368,11 @@ function OfferModal({
             <TextArea label="Cancellation & conditions" value={textOf(draft.conditions)} onChange={(v) => setField('conditions', v)} placeholder="e.g. Free cancellation 14 days before departure…" rows={3} />
           </ModalAccordion>
 
-          <ModalAccordion id="arabic" label="Arabic" description="Shown to visitors who read the website in Arabic." openGroups={openGroups} onToggle={(id) => toggleGroup(id)}>
-            <ArabicFields texts={textsIn(draft)} value={arabic} onChange={setArabic} />
-          </ModalAccordion>
+          {hasArabic && (
+            <ModalAccordion id="arabic" label="Arabic" description="Shown to visitors who read the website in Arabic." openGroups={openGroups} onToggle={(id) => toggleGroup(id)}>
+              <ArabicFields texts={textsIn(draft)} value={arabic} onChange={setArabic} />
+            </ModalAccordion>
+          )}
 
           <ModalAccordion id="advanced" label="Web address" description="Optional. Changing it breaks links you already shared." openGroups={openGroups} onToggle={(id) => toggleGroup(id)}>
             <TextInput label="Web link" value={str(draft, 'slug')} onChange={(v) => setField('slug', v)} placeholder="auto-created from the title" hint="Leave empty — we create a link from the title automatically." />

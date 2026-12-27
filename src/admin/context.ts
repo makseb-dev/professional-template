@@ -3,6 +3,8 @@ import type { AdminSection, Booking, Me, SectionContent } from '../types';
 
 export interface AdminContext {
   me: Me;
+  /** Fetches the profile and sections again. */
+  reload: () => Promise<void>;
   sections: AdminSection[];
   setSections: (sections: AdminSection[]) => void;
   /** Keeps the shared copy equal to what was just saved. */
